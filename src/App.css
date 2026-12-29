@@ -1,0 +1,156 @@
+.wordmark {
+  -webkit-text-stroke: 8px var(--primary-yellow);
+  paint-order: stroke fill;
+  filter: drop-shadow(3px 3px 2px var(--primary-gray));
+}
+
+.mail-background {
+  background: url('./assets/yventually-mail.svg') center / 100% 100% no-repeat;
+}
+
+.ws-stamp {
+  background: url('./assets/yventually-ws.svg') center / 100% 100% no-repeat;
+}
+
+.calendar {
+  width: min(100%, 28rem);
+  margin: 1.5rem auto;
+  padding: 0 0.5rem;
+  color: var(--primary-black);
+  touch-action: pan-y;
+  overscroll-behavior-x: contain;
+}
+
+.calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+}
+
+.calendar-month {
+  margin: 0;
+  font-family: var(--font-instrument);
+  font-style: italic;
+  font-size: 3rem;
+  font-weight: 400;
+}
+
+.calendar-nav {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.calendar-nav:hover,
+.calendar-nav:focus-visible {
+  background: var(--light-yellow);
+}
+
+.calendar-weekdays,
+.calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.calendar-weekdays {
+  background: var(--primary-yellow);
+  font-family: var(--font-momo);
+}
+
+.calendar-weekday {
+  padding: 0.5rem 0;
+  text-align: center;
+  font-size: 1.25rem;
+}
+
+.calendar-week {
+  position: relative;
+  min-height: 3.25rem;
+  isolation: isolate;
+}
+
+.calendar-week--this-week::after {
+  position: absolute;
+  z-index: 0;
+  top: 45%;
+  right: 0;
+  left: 0;
+  height: 6px;
+  background: var(--primary-yellow);
+  content: '';
+  pointer-events: none;
+}
+
+.calendar-day {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  z-index: 1;
+  font-size: 1.5rem;
+}
+
+.calendar-day--outside {
+  color: var(--primary-gray);
+  opacity: 0.55;
+}
+
+.calendar-day--today {
+  z-index: 3;
+}
+
+.calendar-today-indicator {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 2px solid var(--primary-black);
+  border-radius: 50%;
+  background: var(--primary-yellow);
+}
+
+.notification-marquee {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--primary-white);
+  font-family: var(--font-momo);
+  font-size: 1.5rem;
+  white-space: nowrap;
+}
+
+.notification-marquee__track,
+.notification-marquee__group {
+  display: flex;
+  width: max-content;
+}
+
+.notification-marquee__track {
+  animation: notification-scroll 24s linear infinite;
+}
+
+.notification-marquee__group {
+  flex-shrink: 0;
+  gap: 3rem;
+  padding-right: 3rem;
+}
+
+@keyframes notification-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-marquee__track {
+    animation: none;
+  }
+}

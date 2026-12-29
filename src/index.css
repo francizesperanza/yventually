@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+@font-face {
+    font-family: 'Instrument Serif:Italic';
+    src: url('https://static.figma.com/font/InstrumentSerif-Italic_1') format('woff2');
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+  font-family: 'Instrument Serif:Regular';
+  src: url('https://static.figma.com/font/InstrumentSerif-Regular_1') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Momo Trust Display:Regular';
+  src: url('https://static.figma.com/font/MomoTrustDisplay-Regular_1') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@theme {
+  --font-instrument: 'Instrument Serif', serif;
+  --font-momo: 'Momo Trust Display', sans-serif;
+}
+
+:root {
+  --bg: #fffdf5;
+  --border: #e5e4e7;
+  --code-bg: #f4f3ec;
+  --primary-yellow: #FFDB4D;
+  --primary-black: #0b0b10;
+  --primary-white:#FFFFFF;
+  --primary-gray:#5B5B5B;
+  --light-yellow:#FFF8BC;
+  --dark-yellow:#A59968;
+  --orange-yellow:#FFBB00;
+  --red:#FF6669;
+  --light-red:#FFB7B8;
+  --dark-red:#A60000;
+  --green:#1AC453;
+  --light-green:#b4f9ca;
+  --dark-green:#296319;
+  --blue:#3E78FF;
+  --light-blue:#c1d2fe;
+  --dark-blue:#1F268C;
+  --purple:#BA4AFF;
+  --light-purple:#E6D6FF;
+  --dark-purple:#401241;
+  --orange:#FF8C00;
+  --light-orange:#FFD580;
+  --dark-orange:#B35A00;
+
+  
+  font-family: var(--font-instrument);
+  letter-spacing: 0.18px;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
