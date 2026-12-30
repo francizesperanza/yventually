@@ -1,0 +1,7 @@
+project_id = "yventually"
+
+[functions.create-group-invites]
+verify_jwt = true
+
+[functions.respond-to-group-invitation]
+verify_jwt = true

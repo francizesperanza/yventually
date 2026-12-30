@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { User } from '@supabase/supabase-js'
 
 import { supabase } from './auth'
+import ErrorMarquee from './ErrorMarquee'
 import './App.css'
 
 type UsernameSetupPageProps = {
@@ -20,6 +21,17 @@ function UsernameSetupPage({ email, onUsernameSaved }: UsernameSetupPageProps) {
   const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
+
+  const getReturnPath = () => {
+    const from = location.state?.from
+    if (from && typeof from === 'object' && 'pathname' in from && typeof from.pathname === 'string') {
+      const search = 'search' in from && typeof from.search === 'string' ? from.search : ''
+      const hash = 'hash' in from && typeof from.hash === 'string' ? from.hash : ''
+      return `${from.pathname}${search}${hash}`
+    }
+    return '/'
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -46,7 +58,7 @@ function UsernameSetupPage({ email, onUsernameSaved }: UsernameSetupPageProps) {
         setError(updateError.message)
       } else {
         onUsernameSaved(data.user)
-        navigate('/', { replace: true })
+        navigate(getReturnPath(), { replace: true })
       }
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : 'Unable to save your username. Please try again.')
@@ -80,7 +92,7 @@ function UsernameSetupPage({ email, onUsernameSaved }: UsernameSetupPageProps) {
           />
         </label>
 
-        {error && <p className="font-momo text-sm text-[var(--dark-red)]" role="alert">{error}</p>}
+        {error && <ErrorMarquee message={error} />}
 
         <button
           type="submit"

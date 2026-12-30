@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import type { Session, User } from '@supabase/supabase-js'
 
 import App from './App'
+import InvitePage from './InvitePage'
 import LoginPage from './LoginPage'
 import UsernameSetupPage from './UsernameSetupPage'
 import { supabase } from './auth'
@@ -35,7 +36,26 @@ function ProtectedHome({
     return <Navigate to="/choose-username" replace />
   }
 
-  return <App username={session.user.user_metadata.username} onLogout={onLogout} />
+  return <App username={session.user.user_metadata.username} userId={session.user.id} onLogout={onLogout} />
+}
+
+function ProtectedInvite({ session, loading }: { session: Session | null; loading: boolean }) {
+  const location = useLocation()
+
+  if (loading) {
+    return <div className="min-h-dvh" aria-busy="true" aria-label="Loading" />
+  }
+
+  if (!session) {
+    return <Navigate to="/login" replace state={{ from: location }} />
+  }
+
+  if (!hasUsername(session)) {
+    return <Navigate to="/choose-username" replace state={{ from: location }} />
+  }
+
+  const token = new URLSearchParams(location.search).get('token') ?? ''
+  return <InvitePage token={token} />
 }
 
 function AuthenticatedRedirect({
@@ -145,6 +165,10 @@ function AuthAppRoutes() {
                   />
                 )
         }
+      />
+      <Route
+        path="/invite"
+        element={<ProtectedInvite session={session} loading={loading} />}
       />
       <Route
         path="/"

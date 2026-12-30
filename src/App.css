@@ -21,6 +21,78 @@
   background: url('./assets/yventually-goodbye.svg') center / 100% 100% no-repeat;
 }
 
+.error-marquee {
+  display: flex;
+  min-width: 0;
+  min-height: 2.75rem;
+  align-items: center;
+  overflow: hidden;
+  background-color: var(--light-red);
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 102, 105, 0.24) 0 0.6rem,
+    transparent 0.6rem .885rem
+  );
+  background-size: 5rem 5rem;
+  color: var(--dark-red);
+  animation: error-stripes-scroll 3s linear infinite;
+}
+
+.error-marquee__icon-wrap {
+  display: grid;
+  width: 2.75rem;
+  align-self: stretch;
+  flex: none;
+  place-items: center;
+  background: var(--dark-red);
+}
+
+.error-marquee__icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--light-red);
+}
+
+.error-marquee__viewport {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  overflow: hidden;
+  font-family: var(--font-momo);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.error-marquee__track,
+.error-marquee__group {
+  display: flex;
+  width: max-content;
+}
+
+.error-marquee__track {
+  animation: error-message-scroll 18s linear infinite;
+}
+
+.error-marquee__group {
+  flex-shrink: 0;
+  gap: 2rem;
+  padding-right: 2rem;
+}
+
+@keyframes error-message-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes error-stripes-scroll {
+  to {
+    background-position: 1rem 1rem;
+  }
+}
+
 .calendar {
   width: min(100%, 28rem);
   margin: 1.5rem auto;
@@ -159,7 +231,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .notification-marquee__track {
+  .notification-marquee__track,
+  .error-marquee,
+  .error-marquee__track {
     animation: none;
   }
 }

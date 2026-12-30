@@ -36,3 +36,25 @@ See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rule
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env`, then apply the SQL migration in `supabase/migrations` to your Supabase project. New accounts are stored in Supabase Auth and `public.profiles`; Supabase Auth hashes passwords server-side. Email uniqueness is enforced by Supabase Auth, not by an app-side availability check.
 
 In Supabase Dashboard under **Authentication → Passwords**, set a minimum password length of 8 and require uppercase letters, lowercase letters, digits, and symbols. Signup validates the same requirements in the browser; login remains available for existing passwords.
+
+### Groups and in-app invitations
+
+1. In the SQL Editor of the project used by `VITE_SUPABASE_URL`, run `20261230100000_create_profiles.sql` if it has not already been applied, then run `20261230200000_create_groups_invites_notifications.sql` if needed. The invitation script is a reset script: each run clears all groups, memberships, invitations, and notifications.
+2. Run `20261230220000_add_couple_pals_and_nicknames.sql` to add Couple/Group types and private couple nicknames. This migration preserves existing pals.
+3. From the repository root, log in and link the Supabase CLI to the project:
+
+   ```powershell
+   npx supabase login
+   npx supabase link --project-ref YOUR_PROJECT_REF
+   ```
+
+4. Deploy both invitation functions:
+
+   ```powershell
+   npx supabase functions deploy create-group-invites
+   npx supabase functions deploy respond-to-group-invitation
+   ```
+
+   Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. No Resend account, email secrets, or invitation redirect URL is needed.
+
+Choose Couple for exactly one invitee; couples have no group name, and each person can optionally set a private nickname for the other in **Manage pals**. Until a nickname is set, the partner’s username is shown. Choose Group to invite up to 10 people; groups always require a name. Recipients see and respond to invitations in the app’s notification dialog. Unknown email addresses are rejected; ask those people to sign up before inviting them.

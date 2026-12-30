@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 
 import { isAuthConfigured, supabase } from './auth'
+import ErrorMarquee from './ErrorMarquee'
 import './App.css'
 
 type LoginPageProps = {
@@ -44,7 +45,10 @@ function LoginPage({
   const getReturnPath = () => {
     const from = location.state?.from
     if (from && typeof from === 'object' && 'pathname' in from && typeof from.pathname === 'string') {
-      return from.pathname
+      const pathname = from.pathname
+      const search = 'search' in from && typeof from.search === 'string' ? from.search : ''
+      const hash = 'hash' in from && typeof from.hash === 'string' ? from.hash : ''
+      return `${pathname}${search}${hash}`
     }
     return '/'
   }
@@ -76,7 +80,7 @@ function LoginPage({
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: `${window.location.origin}${getReturnPath()}`,
             data: { username: username.trim() },
           },
         })
@@ -85,7 +89,7 @@ function LoginPage({
           setError(authError.message)
         } else if (data.session) {
           onAuthenticated(data.session)
-          navigate('/', { replace: true })
+          navigate(getReturnPath(), { replace: true })
         } else {
           setStatus('Check your email to confirm your account.')
         }
@@ -216,7 +220,7 @@ function LoginPage({
           )}
         </label>
 
-        {error && <p className="font-momo text-sm text-[var(--dark-red)]" role="alert">{error}</p>}
+        {error && <ErrorMarquee message={error} />}
         {status && <p className="font-momo text-sm text-[var(--dark-green)]" role="status">{status}</p>}
 
         <button
@@ -232,6 +236,7 @@ function LoginPage({
         <br />
         <Link
           to={isSignup ? '/login' : '/signup'}
+          state={location.state}
           className="text-[var(--dark-blue)] underline underline-offset-4 hover:text-[var(--primary-black)]"
         >
           {isSignup ? 'Log in instead' : 'Make an account instead'}
