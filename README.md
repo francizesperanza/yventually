@@ -30,3 +30,9 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Supabase authentication
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env`, then apply the SQL migration in `supabase/migrations` to your Supabase project. New accounts are stored in Supabase Auth and `public.profiles`; Supabase Auth hashes passwords server-side. Email uniqueness is enforced by Supabase Auth, not by an app-side availability check.
+
+In Supabase Dashboard under **Authentication → Passwords**, set a minimum password length of 8 and require uppercase letters, lowercase letters, digits, and symbols. Signup validates the same requirements in the browser; login remains available for existing passwords.

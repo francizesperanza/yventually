@@ -4,12 +4,21 @@
   filter: drop-shadow(3px 3px 2px var(--primary-gray));
 }
 
+.y-outline {
+  -webkit-text-stroke: 8px var(--primary-white);
+  paint-order: stroke fill;
+}
+
 .mail-background {
   background: url('./assets/yventually-mail.svg') center / 100% 100% no-repeat;
 }
 
 .ws-stamp {
   background: url('./assets/yventually-ws.svg') center / 100% 100% no-repeat;
+}
+
+.door {
+  background: url('./assets/yventually-goodbye.svg') center / 100% 100% no-repeat;
 }
 
 .calendar {
