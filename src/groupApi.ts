@@ -17,6 +17,17 @@ export type AppNotification = {
   created_at: string
   read_at: string | null
   invitation_id: string | null
+  message_id: string | null
+}
+
+export type PalMessage = {
+  id: string
+  group_id: string
+  sender_id: string
+  sender_name: string
+  recipient_label: string
+  body: string
+  created_at: string
 }
 
 export type PendingInvitation = {
@@ -30,6 +41,7 @@ export type HomeData = {
   notifications: AppNotification[]
   pendingInvitations: PendingInvitation[]
   unreadCount: number
+  unreadMailCountByGroup: Record<string, number>
 }
 
 function getClient() {
@@ -125,7 +137,7 @@ export async function loadHomeData(userId: string): Promise<HomeData> {
 
   const { data: notifications, error: notificationError } = await client
     .from('notifications')
-    .select('id, message, created_at, read_at, invitation_id')
+    .select('id, message, created_at, read_at, invitation_id, message_id')
     .eq('recipient_id', userId)
     .order('created_at', { ascending: false })
     .limit(50)
@@ -139,6 +151,34 @@ export async function loadHomeData(userId: string): Promise<HomeData> {
     .is('read_at', null)
 
   if (unreadCountError) throw unreadCountError
+
+  const { data: unreadMailNotifications, error: unreadMailError } = await client
+    .from('notifications')
+    .select('message_id')
+    .eq('recipient_id', userId)
+    .eq('kind', 'pal_message')
+    .is('read_at', null)
+
+  if (unreadMailError) throw unreadMailError
+
+  const unreadMailMessageIds = [...new Set(
+    (unreadMailNotifications ?? [])
+      .map((notification) => notification.message_id)
+      .filter((id): id is string => typeof id === 'string'),
+  )]
+  const unreadMailCountByGroup: Record<string, number> = {}
+  if (unreadMailMessageIds.length > 0) {
+    const { data: unreadMailMessages, error: unreadMailMessagesError } = await client
+      .from('pal_messages')
+      .select('id, group_id')
+      .in('id', unreadMailMessageIds)
+
+    if (unreadMailMessagesError) throw unreadMailMessagesError
+
+    for (const message of unreadMailMessages ?? []) {
+      unreadMailCountByGroup[message.group_id] = (unreadMailCountByGroup[message.group_id] ?? 0) + 1
+    }
+  }
 
   const invitationIds = [...new Set(
     (notifications ?? [])
@@ -163,7 +203,20 @@ export async function loadHomeData(userId: string): Promise<HomeData> {
     notifications: (notifications ?? []) as AppNotification[],
     pendingInvitations: pendingInvitations as PendingInvitation[],
     unreadCount: unreadCount ?? 0,
+    unreadMailCountByGroup,
   }
+}
+
+export async function loadPalMessages(groupId: string): Promise<PalMessage[]> {
+  const { data, error } = await getClient()
+    .from('pal_messages')
+    .select('id, group_id, sender_id, sender_name, recipient_label, body, created_at')
+    .eq('group_id', groupId)
+    .order('created_at', { ascending: false })
+    .limit(100)
+
+  if (error) throw error
+  return ((data ?? []).reverse()) as PalMessage[]
 }
 
 async function invokeFunction(name: string, body: Record<string, unknown>) {
@@ -189,7 +242,7 @@ async function invokeFunction(name: string, body: Record<string, unknown>) {
     throw new Error(error.message)
   }
   if (!isRecord(data)) {
-    throw new Error('The invitation service returned an invalid response.')
+    throw new Error('The service returned an invalid response.')
   }
   return data
 }
@@ -200,6 +253,27 @@ export async function createGroupInvites(palType: PalType, groupName: string, em
     throw new Error('The invitation service returned no group ID.')
   }
   return data.groupId
+}
+
+export async function sendPalMessage(groupId: string, body: string) {
+  const data = await invokeFunction('send-pal-message', { groupId, body })
+  if (typeof data.messageId !== 'string') {
+    throw new Error('The mail service returned no message ID.')
+  }
+}
+
+export async function markPalMessagesRead(userId: string, messageIds: string[]) {
+  if (messageIds.length === 0) return
+
+  const { error } = await getClient()
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('recipient_id', userId)
+    .eq('kind', 'pal_message')
+    .in('message_id', messageIds)
+    .is('read_at', null)
+
+  if (error) throw error
 }
 
 export async function saveCoupleNickname(groupId: string, userId: string, nickname: string) {

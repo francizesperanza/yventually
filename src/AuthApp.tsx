@@ -6,6 +6,7 @@ import App from './App'
 import InvitePage from './InvitePage'
 import LoginPage from './LoginPage'
 import UsernameSetupPage from './UsernameSetupPage'
+import LoadingSkeleton from './components/LoadingSkeleton'
 import { supabase } from './auth'
 
 function hasUsername(session: Session) {
@@ -25,7 +26,11 @@ function ProtectedHome({
   const location = useLocation()
 
   if (loading) {
-    return <div className="min-h-dvh" aria-busy="true" aria-label="Loading" />
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-[28rem] items-center px-4">
+        <LoadingSkeleton topic="app" />
+      </main>
+    )
   }
 
   if (!session) {
@@ -43,7 +48,11 @@ function ProtectedInvite({ session, loading }: { session: Session | null; loadin
   const location = useLocation()
 
   if (loading) {
-    return <div className="min-h-dvh" aria-busy="true" aria-label="Loading" />
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-[28rem] items-center px-4">
+        <LoadingSkeleton topic="app" />
+      </main>
+    )
   }
 
   if (!session) {
@@ -153,7 +162,11 @@ function AuthAppRoutes() {
         path="/choose-username"
         element={
           loading
-            ? <div className="min-h-dvh" aria-busy="true" aria-label="Loading" />
+            ? (
+              <main className="mx-auto flex min-h-dvh w-full max-w-[28rem] items-center px-4">
+                <LoadingSkeleton topic="app" />
+              </main>
+            )
             : !session
               ? <Navigate to="/login" replace />
               : hasUsername(session)

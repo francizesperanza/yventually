@@ -5,3 +5,6 @@ verify_jwt = true
 
 [functions.respond-to-group-invitation]
 verify_jwt = true
+
+[functions.send-pal-message]
+verify_jwt = true

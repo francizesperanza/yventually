@@ -41,18 +41,20 @@ In Supabase Dashboard under **Authentication → Passwords**, set a minimum pass
 
 1. In the SQL Editor of the project used by `VITE_SUPABASE_URL`, run `20261230100000_create_profiles.sql` if it has not already been applied, then run `20261230200000_create_groups_invites_notifications.sql` if needed. The invitation script is a reset script: each run clears all groups, memberships, invitations, and notifications.
 2. Run `20261230220000_add_couple_pals_and_nicknames.sql` to add Couple/Group types and private couple nicknames. This migration preserves existing pals.
-3. From the repository root, log in and link the Supabase CLI to the project:
+3. Apply `20261231000000_create_pal_messages.sql` after the Couple/Group migration. This migration adds shared pal mail and its notification type; do not rerun the earlier reset script to install it.
+4. From the repository root, log in and link the Supabase CLI to the project:
 
    ```powershell
    npx supabase login
    npx supabase link --project-ref YOUR_PROJECT_REF
    ```
 
-4. Deploy both invitation functions:
+5. Deploy the invitation functions and pal mail function:
 
    ```powershell
    npx supabase functions deploy create-group-invites
    npx supabase functions deploy respond-to-group-invitation
+   npx supabase functions deploy send-pal-message
    ```
 
    Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. No Resend account, email secrets, or invitation redirect URL is needed.

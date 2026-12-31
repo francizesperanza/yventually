@@ -21,6 +21,15 @@
   background: url('./assets/yventually-goodbye.svg') center / 100% 100% no-repeat;
 }
 
+.scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
 .error-marquee {
   display: flex;
   min-width: 0;
@@ -185,53 +194,12 @@
 
 .calendar-day--today {
   z-index: 3;
-}
-
-.calendar-today-indicator {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.35rem;
-  width: 0.65rem;
-  height: 0.65rem;
-  border: 2px solid var(--primary-black);
-  border-radius: 50%;
-  background: var(--primary-yellow);
-}
-
-.notification-marquee {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  color: var(--primary-white);
   font-family: var(--font-momo);
-  font-size: 1.5rem;
-  white-space: nowrap;
-}
-
-.notification-marquee__track,
-.notification-marquee__group {
-  display: flex;
-  width: max-content;
-}
-
-.notification-marquee__track {
-  animation: notification-scroll 24s linear infinite;
-}
-
-.notification-marquee__group {
-  flex-shrink: 0;
-  gap: 3rem;
-  padding-right: 3rem;
-}
-
-@keyframes notification-scroll {
-  to {
-    transform: translateX(-50%);
-  }
+  font-size: 1.3rem;
+  background: url('./assets/yventually-today.svg') center / contain no-repeat;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .notification-marquee__track,
   .error-marquee,
   .error-marquee__track {
     animation: none;

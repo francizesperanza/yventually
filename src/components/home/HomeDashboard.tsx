@@ -1,0 +1,132 @@
+import { BellIcon, PenTool } from 'lucide-react'
+
+import Calendar from '../../Calendar'
+import ErrorMarquee from '../../ErrorMarquee'
+import LoadingSkeleton from '../LoadingSkeleton'
+import type { HomeData, PlanningGroup } from '../../groupApi'
+
+type HomeDashboardProps = {
+  username: string
+  isLoading: boolean
+  homeData: HomeData
+  activeGroup: PlanningGroup | undefined
+  activePalName: string
+  unreadMailCount: number
+  loadError: string
+  logoutError: string
+  isLoggingOut: boolean
+  onOpenPals: () => void
+  onOpenMail: () => void
+  onOpenNotifications: () => void
+  onLogout: () => void
+}
+
+function HomeDashboard({
+  username,
+  isLoading,
+  homeData,
+  activeGroup,
+  activePalName,
+  unreadMailCount,
+  loadError,
+  logoutError,
+  isLoggingOut,
+  onOpenPals,
+  onOpenMail,
+  onOpenNotifications,
+  onLogout,
+}: HomeDashboardProps) {
+  return (
+    <div className="mx-auto min-h-dvh w-full max-w-[28rem] flex flex-col pt-10 items-center justify-start">
+      <div id="home-logo" className="wordmark italic w-full pr-6 text-right">yventually</div>
+      <div id="home-upper-div" className="flex gap-3 mt-10 flex-col w-full items-center px-2">
+        {isLoading ? (
+          <LoadingSkeleton topic="pals" className="px-2" />
+        ) : homeData.groups.length === 0 ? (
+          <div className="flex w-full items-center px-2">
+            <p className="font-instrument text-2xl italic">
+              No plans yet. Write to someone?
+            </p>
+            <button
+              type="button"
+              onClick={onOpenPals}
+              aria-label="Write to someone"
+              className="grid size-12 flex-none place-items-center"
+            >
+              <PenTool aria-hidden="true" className="size-6 -rotate-90" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex w-full items-center gap-2 font-momo">
+            <span>To:</span>
+            <span className="min-w-0 truncate text-3xl italic font-instrument">{activePalName}</span>
+            <button
+              type="button"
+              onClick={onOpenPals}
+              aria-label="Open pals"
+              title="Open pals"
+              className="grid size-10 flex-none place-items-center"
+            >
+              <PenTool aria-hidden="true" className="size-5 -rotate-90" />
+            </button>
+          </div>
+        )}
+        {activeGroup && (
+          <button
+            id="messages"
+            type="button"
+            onClick={onOpenMail}
+            aria-label={`Open mail with ${activePalName}, ${unreadMailCount} unread messages`}
+            className="relative flex min-h-[18vh] w-full cursor-pointer items-end overflow-hidden border-0 bg-transparent text-left mail-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-black)]"
+          >
+            <div className="flex items-end pl-1 text-4xl leading-none">Mail</div>
+            <div aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-10 h-full w-[30%] ws-stamp"></div>
+            <span
+              aria-hidden="true"
+              className="absolute right-0 top-0 z-10 grid size-8 place-items-center rounded-full border-4 border-[var(--primary-black)] bg-[var(--primary-yellow)] font-momo text-sm"
+            >
+              {unreadMailCount > 99 ? '99+' : unreadMailCount}
+            </span>
+          </button>
+        )}
+      </div>
+      <Calendar />
+      {loadError && <ErrorMarquee message={loadError} />}
+      <div id="notif-div" className="flex h-[3rem] w-full items-center bg-[var(--primary-yellow)]">
+        <button
+          type="button"
+          onClick={onOpenNotifications}
+          aria-label={`Open notifications, ${homeData.unreadCount} unread`}
+          className="flex h-full w-full items-center justify-between px-2"
+        >
+          <span className="flex items-center gap-2 font-momo text-3xl">
+            {homeData.unreadCount}
+            <span className="font-instrument text-2xl italic">Notifications</span>
+          </span>
+          <BellIcon aria-hidden="true" className="size-8 rotate-25 fill-black text-black" />
+        </button>
+      </div>
+      <div id="home-lower-div" className="pt-20 flex flex-col gap-3 w-full mt-30 h-[3rem] items-center justify-end">
+        <div className="font-momo flex w-full items-center justify-end mr-4">
+          From:
+          <span className="pl-2 text-3xl italic font-instrument">{username}</span>
+        </div>
+        {logoutError && <ErrorMarquee message={logoutError} />}
+        <button
+          type="button"
+          onClick={onLogout}
+          disabled={isLoggingOut}
+          aria-label="Say Goodbye and log out"
+          className="relative flex w-full cursor-pointer items-end justify-end overflow-hidden border-0 bg-[var(--primary-yellow)] px-3 py-2 pt-20 font-momo text-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-black)] disabled:cursor-wait disabled:opacity-70"
+        >
+          <span aria-hidden="true" className="door pointer-events-none absolute -bottom-0 left-0 z-1 h-[150%] w-[80%]" />
+          <span className="y-outline relative z-3">
+            {isLoggingOut ? 'Goodbye…' : 'Say Goodbye'}
+          </span>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default HomeDashboard

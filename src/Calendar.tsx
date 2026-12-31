@@ -95,15 +95,9 @@ function Calendar() {
                   <div
                     className={`calendar-day${isCurrentMonth ? '' : ' calendar-day--outside'}${isToday ? ' calendar-day--today' : ''}`}
                     key={date.getTime()}
+                    aria-current={isToday ? 'date' : undefined}
                   >
                     <span>{date.getDate()}</span>
-                    {isToday && (
-                      <span
-                        className="calendar-today-indicator"
-                        data-today-indicator
-                        aria-hidden="true"
-                      />
-                    )}
                   </div>
                 )
               })}
