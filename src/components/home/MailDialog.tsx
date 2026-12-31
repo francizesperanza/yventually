@@ -101,7 +101,7 @@ function MailDialog({
               <p className="font-momo text-sm">
                 To: {group.kind === 'couple' ? getPalDisplayName(group) : group.name ?? 'your pals'}
               </p>
-              <label htmlFor="pal-mail-body" className="sr-only">Message</label>
+              <label htmlFor="pal-mail-body" className="sr-only font-instrument text-xl">Message</label>
               <textarea
                 id="pal-mail-body"
                 value={draft}

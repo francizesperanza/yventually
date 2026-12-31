@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 
 import loadingGif from '../assets/yventually_loading.gif'
 
-type LoadingTopic = 'app' | 'mail' | 'pals'
+type LoadingTopic = 'app' | 'events' | 'mail' | 'pals' | 'reviews'
 
 const loadingMessages: Record<LoadingTopic, string[]> = {
   app: ['Getting your calendar ready…', 'Fetching your pals…', 'Almost there…'],
+  events: ['Gathering your plans…', 'Marking your dates…', 'Finding your events…'],
   mail: ['Carrying your mail…', 'Sorting your letters…', 'Delivering your messages…'],
   pals: ['Fetching your pals…', 'Gathering your plans…', 'Finding your people…'],
+  reviews: ['Gathering your reviews…', 'Reading the memories…', 'Finding the kind words…'],
 }
 
 type LoadingSkeletonProps = {

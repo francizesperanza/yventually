@@ -12,10 +12,12 @@ import {
   loadHomeData,
   markNotificationsRead,
   markPalMessagesRead,
+  respondToPlanningEvent,
   respondToInvitation,
   saveCoupleNickname,
   sendPalMessage,
   type AppNotification,
+  type EventResponse,
   type HomeData,
   type PalMessage,
   type PalType,
@@ -38,6 +40,7 @@ function App({ username, userId, onLogout }: AppProps) {
     pendingInvitations: [],
     unreadCount: 0,
     unreadMailCountByGroup: {},
+    planningEventsEnabled: false,
   })
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -64,13 +67,18 @@ function App({ username, userId, onLogout }: AppProps) {
   const [isNotificationDialogOpen, setIsNotificationDialogOpen] = useState(false)
   const [notificationError, setNotificationError] = useState('')
   const [respondingInvitationId, setRespondingInvitationId] = useState('')
+  const [respondingEventId, setRespondingEventId] = useState('')
+  const [calendarRefreshKey, setCalendarRefreshKey] = useState(0)
   const navigate = useNavigate()
 
   const refreshHomeData = useCallback(async () => {
     try {
       const data = await loadHomeData(userId)
       setHomeData(data)
-      setLoadError('')
+      setCalendarRefreshKey((key) => key + 1)
+      setLoadError(data.planningEventsEnabled
+        ? ''
+        : 'Apply the planning-events Supabase migration to enable event planning. Your pals are still available.')
       setSelectedGroupId((currentId) => (
         data.groups.some((group) => group.id === currentId)
           ? currentId
@@ -82,6 +90,10 @@ function App({ username, userId, onLogout }: AppProps) {
       setIsLoading(false)
     }
   }, [userId])
+
+  const handleCalendarEventsChanged = useCallback(async () => {
+    await refreshHomeData()
+  }, [refreshHomeData])
 
   useEffect(() => {
     void refreshHomeData()
@@ -266,6 +278,17 @@ function App({ username, userId, onLogout }: AppProps) {
     }
   }
 
+  const handleRespondToEvent = async (eventId: string, response: EventResponse) => {
+    setRespondingEventId(eventId)
+
+    try {
+      await respondToPlanningEvent(eventId, response)
+      await refreshHomeData()
+    } finally {
+      setRespondingEventId('')
+    }
+  }
+
   const handleSayGoodbye = async () => {
     setLogoutError('')
     setIsLoggingOut(true)
@@ -296,7 +319,10 @@ function App({ username, userId, onLogout }: AppProps) {
         username={username}
         isLoading={isLoading}
         homeData={homeData}
+        planningEventsEnabled={homeData.planningEventsEnabled}
+        userId={userId}
         activeGroup={activeGroup}
+        calendarRefreshKey={calendarRefreshKey}
         activePalName={activePalName}
         unreadMailCount={activeUnreadMailCount}
         loadError={loadError}
@@ -307,6 +333,8 @@ function App({ username, userId, onLogout }: AppProps) {
           if (activeGroup) handleOpenMail(activeGroup)
         }}
         onOpenNotifications={() => void handleOpenNotifications()}
+        onCalendarEventsChanged={handleCalendarEventsChanged}
+        onRespondToEvent={handleRespondToEvent}
         onLogout={() => void handleSayGoodbye()}
       />
       {isInviteDialogOpen && (
@@ -349,8 +377,10 @@ function App({ username, userId, onLogout }: AppProps) {
           pendingInvitationIds={pendingInvitationIds}
           notificationError={notificationError}
           respondingInvitationId={respondingInvitationId}
+          respondingEventId={respondingEventId}
           onClose={() => setIsNotificationDialogOpen(false)}
           onRespond={(notification, decision) => void handleInvitationResponse(notification, decision)}
+          onRespondToEvent={handleRespondToEvent}
         />
       )}
       {isMailDialogOpen && mailGroup && (

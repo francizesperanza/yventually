@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 
-import { isAuthConfigured, supabase } from './auth'
+import { supabase } from './auth'
 import ErrorMarquee from './ErrorMarquee'
 import './App.css'
 

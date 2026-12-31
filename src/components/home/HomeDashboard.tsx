@@ -3,13 +3,16 @@ import { BellIcon, PenTool } from 'lucide-react'
 import Calendar from '../../Calendar'
 import ErrorMarquee from '../../ErrorMarquee'
 import LoadingSkeleton from '../LoadingSkeleton'
-import type { HomeData, PlanningGroup } from '../../groupApi'
+import type { EventResponse, HomeData, PlanningGroup } from '../../groupApi'
 
 type HomeDashboardProps = {
   username: string
   isLoading: boolean
   homeData: HomeData
+  planningEventsEnabled: boolean
+  userId: string
   activeGroup: PlanningGroup | undefined
+  calendarRefreshKey: number
   activePalName: string
   unreadMailCount: number
   loadError: string
@@ -18,6 +21,8 @@ type HomeDashboardProps = {
   onOpenPals: () => void
   onOpenMail: () => void
   onOpenNotifications: () => void
+  onCalendarEventsChanged: () => Promise<void>
+  onRespondToEvent: (eventId: string, response: EventResponse) => Promise<void>
   onLogout: () => void
 }
 
@@ -25,7 +30,10 @@ function HomeDashboard({
   username,
   isLoading,
   homeData,
+  planningEventsEnabled,
+  userId,
   activeGroup,
+  calendarRefreshKey,
   activePalName,
   unreadMailCount,
   loadError,
@@ -34,8 +42,16 @@ function HomeDashboard({
   onOpenPals,
   onOpenMail,
   onOpenNotifications,
+  onCalendarEventsChanged,
+  onRespondToEvent,
   onLogout,
 }: HomeDashboardProps) {
+  const recentNotifications = homeData.notifications.slice(0, 3)
+  const hasRecentNotifications = recentNotifications.length > 0
+  const notificationMessages = hasRecentNotifications
+    ? recentNotifications.map((notification) => notification.message)
+    : ['No notifications yet.']
+
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[28rem] flex flex-col pt-10 items-center justify-start">
       <div id="home-logo" className="wordmark italic w-full pr-6 text-right">yventually</div>
@@ -90,20 +106,39 @@ function HomeDashboard({
           </button>
         )}
       </div>
-      <Calendar />
+      <Calendar
+        group={activeGroup}
+        planningEventsEnabled={planningEventsEnabled}
+        userId={userId}
+        refreshKey={calendarRefreshKey}
+        onEventsChanged={onCalendarEventsChanged}
+        onRespond={onRespondToEvent}
+      />
       {loadError && <ErrorMarquee message={loadError} />}
-      <div id="notif-div" className="flex h-[3rem] w-full items-center bg-[var(--primary-yellow)]">
+      <div id="notif-div" className="flex h-[3.5rem] w-full items-center bg-[var(--dark-yellow)]">
         <button
           type="button"
           onClick={onOpenNotifications}
           aria-label={`Open notifications, ${homeData.unreadCount} unread`}
-          className="flex h-full w-full items-center justify-between px-2"
+          className="notification-ticker-button flex h-full w-full items-center"
         >
-          <span className="flex items-center gap-2 font-momo text-3xl">
-            {homeData.unreadCount}
-            <span className="font-instrument text-2xl italic">Notifications</span>
+          <span className="notification-ticker__badge">
+            <BellIcon aria-hidden="true" className="size-7 rotate-25 fill-black text-black" />
+            <span>{homeData.unreadCount > 99 ? '99+' : homeData.unreadCount}</span>
           </span>
-          <BellIcon aria-hidden="true" className="size-8 rotate-25 fill-black text-black" />
+          <span className="notification-ticker__viewport" aria-hidden="true">
+            <span className={`notification-ticker__track${hasRecentNotifications ? '' : ' notification-ticker__track--static'}`}>
+              {(hasRecentNotifications ? [0, 1] : [0]).map((copy) => (
+                <span className="notification-ticker__group" key={copy}>
+                  {notificationMessages.map((message, index) => (
+                    <span className="notification-ticker__message" key={`${copy}-${index}`}>
+                      {message}
+                    </span>
+                  ))}
+                </span>
+              ))}
+            </span>
+          </span>
         </button>
       </div>
       <div id="home-lower-div" className="pt-20 flex flex-col gap-3 w-full mt-30 h-[3rem] items-center justify-end">

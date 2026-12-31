@@ -1,17 +1,25 @@
 import { useState } from 'react'
 
-import type { AppNotification, HomeData } from '../../groupApi'
+import type { AppNotification, EventResponse, HomeData } from '../../groupApi'
 
 import ErrorMarquee from '../../ErrorMarquee'
 import PaginationControls, { ITEMS_PER_PAGE } from '../PaginationControls'
+
+const eventResponseLabels: Record<EventResponse, string> = {
+  accepted: 'Accepted',
+  thinking: 'Thinking',
+  declined: 'Declined',
+}
 
 type NotificationsDialogProps = {
   notifications: HomeData['notifications']
   pendingInvitationIds: ReadonlySet<string>
   notificationError: string
   respondingInvitationId: string
+  respondingEventId: string
   onClose: () => void
   onRespond: (notification: AppNotification, decision: 'accepted' | 'declined') => void
+  onRespondToEvent: (eventId: string, response: EventResponse) => Promise<void>
 }
 
 function NotificationsDialog({
@@ -19,16 +27,28 @@ function NotificationsDialog({
   pendingInvitationIds,
   notificationError,
   respondingInvitationId,
+  respondingEventId,
   onClose,
   onRespond,
+  onRespondToEvent,
 }: NotificationsDialogProps) {
   const [page, setPage] = useState(0)
+  const [eventResponseError, setEventResponseError] = useState('')
   const totalPages = Math.ceil(notifications.length / ITEMS_PER_PAGE)
   const currentPage = Math.min(page, Math.max(totalPages - 1, 0))
   const pageNotifications = notifications.slice(
     currentPage * ITEMS_PER_PAGE,
     (currentPage + 1) * ITEMS_PER_PAGE,
   )
+
+  const handleEventResponse = (eventId: string, response: EventResponse) => {
+    setEventResponseError('')
+    void onRespondToEvent(eventId, response).catch((error: unknown) => {
+      setEventResponseError(
+        error instanceof Error ? error.message : 'Unable to respond to this event.',
+      )
+    })
+  }
 
   return (
     <div
@@ -40,7 +60,7 @@ function NotificationsDialog({
       <section
         aria-labelledby="notification-dialog-title"
         aria-modal="true"
-        className="scrollbar-hidden max-h-[80dvh] w-full max-w-md overflow-y-auto border-4 border-[var(--primary-black)] bg-[var(--bg)] p-5 shadow-xl"
+        className="max-h-[80dvh] w-full max-w-md overflow-y-auto border-4 border-[var(--primary-black)] bg-[var(--bg)] p-5 shadow-xl"
         role="dialog"
       >
         <div className="mb-4 flex items-start justify-between gap-4">
@@ -60,34 +80,70 @@ function NotificationsDialog({
         ) : (
           <>
             <ul className="flex flex-col gap-3">
-              {pageNotifications.map((notification) => (
-                <li className="border-b border-[var(--primary-gray)] pb-3" key={notification.id}>
-                  <p className="font-momo">{notification.message}</p>
-                  <time className="text-sm text-[var(--primary-gray)]" dateTime={notification.created_at}>
-                    {new Date(notification.created_at).toLocaleString()}
-                  </time>
-                  {notification.invitation_id && pendingInvitationIds.has(notification.invitation_id) && (
-                    <div className="mt-2 flex gap-2">
-                      <button
-                        type="button"
-                        disabled={respondingInvitationId === notification.invitation_id}
-                        onClick={() => onRespond(notification, 'accepted')}
-                        className="border-2 border-[var(--primary-black)] bg-[var(--primary-yellow)] px-3 py-1 font-momo disabled:opacity-60"
-                      >
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        disabled={respondingInvitationId === notification.invitation_id}
-                        onClick={() => onRespond(notification, 'declined')}
-                        className="border-2 border-[var(--primary-black)] px-3 py-1 font-momo disabled:opacity-60"
-                      >
-                        Decline
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
+              {pageNotifications.map((notification) => {
+                const eventId = notification.event_id
+
+                return (
+                  <li className="border-b border-[var(--primary-gray)] pb-3" key={notification.id}>
+                    <p className="font-momo">{notification.message}</p>
+                    <time className="text-sm text-[var(--primary-gray)]" dateTime={notification.created_at}>
+                      {new Date(notification.created_at).toLocaleString()}
+                    </time>
+                    {notification.invitation_id && pendingInvitationIds.has(notification.invitation_id) && (
+                      <div className="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          disabled={respondingInvitationId === notification.invitation_id}
+                          onClick={() => onRespond(notification, 'accepted')}
+                          className="border-2 border-[var(--primary-black)] bg-[var(--primary-yellow)] px-3 py-1 font-momo disabled:opacity-60"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          disabled={respondingInvitationId === notification.invitation_id}
+                          onClick={() => onRespond(notification, 'declined')}
+                          className="border-2 border-[var(--primary-black)] px-3 py-1 font-momo disabled:opacity-60"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    )}
+                    {notification.kind === 'event_invite' && eventId && (
+                      <div className="mt-2">
+                        <p className="font-momo text-sm">
+                          Your response: {notification.event_response === 'pending' || !notification.event_response
+                            ? 'Not decided'
+                            : eventResponseLabels[notification.event_response]}
+                        </p>
+                        <div className="mt-2 grid grid-cols-3 gap-2">
+                          {([
+                            ['accepted', 'Accept'],
+                            ['thinking', 'Thinking'],
+                            ['declined', 'Decline'],
+                          ] as const).map(([response, label]) => (
+                            <button
+                              key={response}
+                              type="button"
+                              aria-pressed={notification.event_response === response}
+                              disabled={respondingEventId === eventId || notification.event_response === response}
+                              onClick={() => handleEventResponse(eventId, response)}
+                              className={`min-h-10 border-2 border-[var(--primary-black)] px-2 font-momo text-sm disabled:opacity-60 ${notification.event_response === response ? 'bg-[var(--primary-yellow)]' : 'bg-transparent'}`}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        {eventResponseError && (
+                          <p className="mt-2 font-momo text-sm text-[var(--dark-red)]" role="alert">
+                            {eventResponseError}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
             <PaginationControls
               currentPage={currentPage}

@@ -1,5 +1,4 @@
--- Destructive reset: rerunning this script clears all groups, memberships,
--- invitations, and notifications while preserving dependent policies.
+-- Preserve existing groups, memberships, invitations, and notifications.
 create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(trim(name)) between 1 and 60),
@@ -44,12 +43,6 @@ create index if not exists group_invitations_invitee_status_idx
   on public.group_invitations (invitee_user_id, status);
 create index if not exists notifications_recipient_created_idx
   on public.notifications (recipient_id, created_at desc);
-
-truncate table
-  public.notifications,
-  public.group_invitations,
-  public.group_members,
-  public.groups;
 
 alter table public.group_invitations
   alter column invitee_user_id set not null,

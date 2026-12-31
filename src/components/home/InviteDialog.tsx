@@ -165,14 +165,14 @@ function InviteDialog({
                     className="flex flex-col gap-2 border-2 border-[var(--primary-black)] p-3"
                     onSubmit={(event) => onSaveNickname(event, group)}
                   >
-                    <label className="flex flex-col gap-1 font-momo text-sm">
+                    <label className="flex flex-col gap-1 font-instrument text-xl">
                       My nickname for {group.partnerUsername}
                       <input
                         value={nicknameDrafts[group.id] ?? group.partnerNickname ?? ''}
                         onChange={(event) => onChangeNickname(group.id, event.target.value)}
                         maxLength={40}
                         placeholder={group.partnerUsername}
-                        className="min-h-10 border-2 border-[var(--primary-black)] bg-[var(--light-yellow)] px-2"
+                        className="min-h-10 border-2 border-[var(--primary-black)] bg-[var(--light-yellow)] px-2 font-momo text-lg"
                       />
                       <span>Leave blank to show their username.</span>
                     </label>
@@ -203,7 +203,7 @@ function InviteDialog({
             onSubmit={onSubmitInvites}
           >
             <fieldset className="flex flex-col gap-2 font-momo">
-              <legend>What kind of pals are you making?</legend>
+              <legend className="font-instrument text-xl">What kind of pals are you making?</legend>
               <div className="grid grid-cols-2 gap-2">
                 {(['couple', 'group'] as const).map((type) => (
                   <button
@@ -219,14 +219,14 @@ function InviteDialog({
               </div>
             </fieldset>
             {palType === 'group' ? (
-              <label className="flex flex-col gap-1 font-momo">
+              <label className="flex flex-col gap-1 font-instrument text-xl">
                 Group name
                 <input
                   value={groupName}
                   onChange={(event) => onChangeGroupName(event.target.value)}
                   maxLength={60}
                   required
-                  className="min-h-12 border-2 border-[var(--primary-black)] bg-[var(--light-yellow)] px-3"
+                  className="min-h-12 border-2 border-[var(--primary-black)] bg-[var(--light-yellow)] px-3 font-momo text-lg"
                 />
               </label>
             ) : (
@@ -235,7 +235,7 @@ function InviteDialog({
                 usernames are shown by default.
               </p>
             )}
-            <label className="flex flex-col gap-1 font-momo">
+            <label className="flex flex-col gap-1 font-instrument text-xl">
               {palType === 'couple' ? 'Their Yventually account email' : 'Yventually account email(s)'}
               <textarea
                 value={inviteEmails}
@@ -245,7 +245,7 @@ function InviteDialog({
                   : 'friend@example.com, another@example.com'}
                 rows={palType === 'couple' ? 1 : 3}
                 required
-                className="resize-y border-2 border-[var(--primary-black)] bg-[var(--light-yellow)] p-3"
+                className="resize-y border-2 border-[var(--primary-black)] bg-[var(--light-yellow)] p-3 font-momo text-lg"
               />
               <span className="text-xs">
                 {palType === 'couple'
