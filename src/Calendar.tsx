@@ -31,6 +31,14 @@ const eventColorValues: Record<PlanningEventColor, string> = {
   blue: 'var(--blue)',
   purple: 'var(--purple)',
 }
+const eventDarkColorValues: Record<PlanningEventColor, string> = {
+  yellow: 'var(--dark-yellow-2)',
+  orange: 'var(--dark-orange)',
+  red: 'var(--dark-red)',
+  green: 'var(--dark-green)',
+  blue: 'var(--dark-blue)',
+  purple: 'var(--dark-purple)',
+}
 const eventLightColorValues: Record<PlanningEventColor, string> = {
   yellow: 'var(--light-yellow)',
   orange: 'var(--light-orange)',
@@ -273,7 +281,9 @@ function Calendar({
       ? "Unable to load this group's events."
       : ''
   const isLoadingEvents = Boolean(
-    groupId && planningEventsEnabled && eventsQuery.isPending,
+    groupId
+      && planningEventsEnabled
+      && (eventsQuery.isPending || eventsQuery.isFetching),
   )
   const monthLabel = new Intl.DateTimeFormat(undefined, {
     month: 'long',
@@ -332,7 +342,7 @@ function Calendar({
           <ChevronRight aria-hidden="true" />
         </button>
       </div>
-      <div className="calendar-weekdays mb-3" aria-hidden="true">
+      <div className="calendar-weekdays mb-3" aria-hidden="true" hidden={isLoadingEvents}>
         {WEEKDAYS.map((day) => (
           <div className="calendar-weekday" key={day}>{day}</div>
         ))}
@@ -346,7 +356,10 @@ function Calendar({
         </div>
       )}
       {eventDeleteWarning && <p className="calendar-error font-momo text-sm" role="alert">{eventDeleteWarning}</p>}
-      <div className="calendar-grid">
+      {isLoadingEvents && (
+        <LoadingSkeleton topic="events" className="my-2" />
+      )}
+      <div className="calendar-grid" hidden={isLoadingEvents}>
         {Array.from({ length: 6 }, (_, weekIndex) => {
           const week = dates.slice(weekIndex * 7, weekIndex * 7 + 7)
           const isThisWeek = week.some(
@@ -379,7 +392,14 @@ function Calendar({
                   <div
                     className={`calendar-day${isCurrentMonth ? '' : ' calendar-day--outside'}${isToday ? ' calendar-day--today' : ''}`}
                     key={date.getTime()}
-                    style={firstDayEvent ? { backgroundColor: eventColorValues[firstDayEvent.color] } : undefined}
+                    style={firstDayEvent
+                      ? {
+                        backgroundColor: isCurrentMonth
+                          ? eventColorValues[firstDayEvent.color]
+                          : eventLightColorValues[firstDayEvent.color],
+                        color: eventDarkColorValues[firstDayEvent.color],
+                      }
+                      : undefined}
                   >
                     <button
                       type="button"
@@ -468,9 +488,6 @@ function Calendar({
           )
         })}
       </div>
-      {isLoadingEvents && (
-        <LoadingSkeleton topic="events" className="my-2" />
-      )}
       {planningEventsEnabled && dialog && group && (dialog.mode === 'create' || dialogEvent) && (
         <PlanningEventDialog
           key={dialog.mode === 'create' ? dialog.date : `${dialog.mode}-${dialog.eventId}`}

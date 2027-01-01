@@ -227,7 +227,7 @@ function PictureViewer({
       </button>
       {isOpen && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4"
+          className="app-picture-viewer-overlay fixed inset-0 z-[60] flex items-center justify-center bg-black/85"
           onTouchStart={(touchEvent) => touchEvent.stopPropagation()}
           onTouchMove={(touchEvent) => touchEvent.stopPropagation()}
           onTouchEnd={(touchEvent) => touchEvent.stopPropagation()}
@@ -511,7 +511,7 @@ function PlanningEventDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="app-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50"
       onClick={(clickEvent) => {
         if (clickEvent.target === clickEvent.currentTarget && !isSaving && !isDeletingEvent) onClose()
       }}
@@ -519,7 +519,7 @@ function PlanningEventDialog({
       <section
         aria-labelledby="planning-event-dialog-title"
         aria-modal="true"
-        className="scrollbar-hidden max-h-[85dvh] w-full max-w-lg overflow-y-auto border-4 border-[var(--primary-black)] bg-[var(--bg)] p-5 shadow-xl"
+        className="app-dialog-panel scrollbar-hidden w-full max-w-lg overflow-y-auto border-4 border-[var(--primary-black)] bg-[var(--bg)] shadow-xl"
         role="dialog"
       >
         <div className="mb-4 flex items-start justify-between gap-4">
@@ -619,7 +619,7 @@ function PlanningEventDialog({
 
             {!allDay && (
               <>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="event-time-fields grid grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1 font-instrument text-xl">
                     Starts
                     <input
@@ -761,7 +761,7 @@ function EventDetails({
           className="relative mb-2 flex items-center justify-end w-full min-h-[4.5rem] rotate-3 overflow-hidden whitespace-pre-wrap px-3 py-2 text-right"
           style={eventDetailColors[event.color]}
         >
-          <dt className="font-bold flex items-center justify-end -bottom-2 -left-1 font-instrument text-6xl absolute">WHEN</dt>
+          <dt className="event-detail-label font-bold flex items-center justify-end -bottom-2 -left-1 font-instrument absolute">WHEN</dt>
           <dd className="relative leading-none flex flex-col h-full items-center justify-center z-10 text-[var(--primary-black)]">
             {formatEventDate(event.event_date)}
             <br />
@@ -776,7 +776,7 @@ function EventDetails({
           className="relative mb-2 flex w-full min-h-[4.5rem] -rotate-2 items-center justify-end overflow-hidden whitespace-pre-wrap px-3 py-2 text-right"
           style={eventDetailColors[event.color]}
         >
-          <dt className="font-bold -bottom-0 -left-1 font-instrument text-6xl absolute">WHERE</dt>
+          <dt className="event-detail-label font-bold -bottom-0 -left-1 font-instrument absolute">WHERE</dt>
           <dd className="relative z-10 m-0 flex w-full items-center justify-end gap-1 text-[var(--primary-black)]">
             <MapPin aria-hidden="true" className="size-5 shrink-0" />
             <span className="min-w-0 break-words">{event.location || 'Location not set'}</span>
@@ -789,7 +789,7 @@ function EventDetails({
               className="relative flex w-full min-h-[4.5rem] rotate-1 items-center justify-end overflow-hidden px-3 py-2 whitespace-pre-wrap text-right"
               style={eventDetailColors[event.color]}
             >
-              <dt className="font-bold -bottom-2 -left-10 font-instrument text-6xl text-nowrap w-full absolute">YOUR RESPONSE</dt>
+              <dt className="event-detail-label event-detail-label--response font-bold -bottom-2 -left-2 font-instrument text-nowrap w-full absolute">YOUR RESPONSE</dt>
               <dd className="relative z-10 m-0 text-[var(--primary-black)]">
                 {event.response === 'pending' ? 'No response yet' : responseLabels[event.response]}
               </dd>

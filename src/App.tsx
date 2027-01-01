@@ -42,6 +42,27 @@ const emptyHomeData: HomeData = {
   planningEventsEnabled: false,
 }
 
+function lastSelectedGroupKey(userId: string) {
+  return `yventually:last-selected-group:${userId}`
+}
+
+function readLastSelectedGroup(userId: string) {
+  try {
+    return window.localStorage.getItem(lastSelectedGroupKey(userId)) ?? ''
+  } catch (error) {
+    console.error('Unable to restore the last selected recipient:', error)
+    return ''
+  }
+}
+
+function rememberSelectedGroup(userId: string, groupId: string) {
+  try {
+    window.localStorage.setItem(lastSelectedGroupKey(userId), groupId)
+  } catch (error) {
+    console.error('Unable to remember the selected recipient:', error)
+  }
+}
+
 function App({ username, userId, onLogout }: AppProps) {
   const queryClient = useQueryClient()
   const homeDataQuery = useQuery({
@@ -60,7 +81,13 @@ function App({ username, userId, onLogout }: AppProps) {
         : ''
   const [logoutError, setLogoutError] = useState('')
   const [isLoggingOut, setIsLoggingOut] = useState(false)
-  const [selectedGroupId, setSelectedGroupId] = useState('')
+  const [selectedGroup, setSelectedGroup] = useState(() => ({
+    userId,
+    groupId: readLastSelectedGroup(userId),
+  }))
+  const selectedGroupId = selectedGroup.userId === userId
+    ? selectedGroup.groupId
+    : readLastSelectedGroup(userId)
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false)
   const [groupDialogView, setGroupDialogView] = useState<'groups' | 'new'>('new')
   const [palType, setPalType] = useState<PalType>('group')
@@ -101,6 +128,11 @@ function App({ username, userId, onLogout }: AppProps) {
       queryClient.invalidateQueries({ queryKey: queryKeys.planningEventsForUser(userId) }),
     ])
   }, [queryClient, refreshHomeData, userId])
+
+  const selectGroup = (groupId: string) => {
+    setSelectedGroup({ userId, groupId })
+    rememberSelectedGroup(userId, groupId)
+  }
 
   const handleOpenInviteDialog = () => {
     setPalType('group')
@@ -152,7 +184,7 @@ function App({ username, userId, onLogout }: AppProps) {
         palType === 'group' ? groupName.trim() : '',
         emails,
       )
-      setSelectedGroupId(newGroupId)
+      selectGroup(newGroupId)
       setIsInviteDialogOpen(false)
       await refreshHomeData()
     } catch (error) {
@@ -367,7 +399,7 @@ function App({ username, userId, onLogout }: AppProps) {
           onToggleView={() => setGroupDialogView((view) => view === 'new' ? 'groups' : 'new')}
           onSubmitInvites={(event) => void handleSendInvites(event)}
           onSelectGroup={(groupId) => {
-            setSelectedGroupId(groupId)
+            selectGroup(groupId)
             setIsInviteDialogOpen(false)
           }}
           onToggleNickname={(groupId) => setExpandedNicknameGroupId((currentId) => (

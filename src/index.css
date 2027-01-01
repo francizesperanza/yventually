@@ -40,6 +40,7 @@
   --light-gray:#DAD8CF;
   --light-yellow:#FFF8BC;
   --dark-yellow:#A59968;
+  --dark-yellow-2:#534200;
   --orange-yellow:#FFBB00;
   --red:#FF6669;
   --light-red:#FFB7B8;
@@ -55,7 +56,7 @@
   --dark-purple:#401241;
   --orange:#FF8C00;
   --light-orange:#ffb459;
-  --dark-orange:#B35A00;
+  --dark-orange:#854301;
 
   
   font-family: var(--font-instrument);
@@ -67,4 +68,16 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
 }

@@ -66,7 +66,7 @@ function MailDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="app-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -74,7 +74,7 @@ function MailDialog({
       <section
         aria-labelledby="mail-dialog-title"
         aria-modal="true"
-        className="flex max-h-[80dvh] w-full max-w-md flex-col overflow-hidden border-4 border-[var(--primary-black)] bg-[var(--bg)] p-5 shadow-xl"
+        className="app-dialog-panel flex w-full max-w-md flex-col overflow-hidden border-4 border-[var(--primary-black)] bg-[var(--bg)] shadow-xl"
         role="dialog"
       >
         <div className="mb-4 flex flex-none items-start justify-between gap-4">

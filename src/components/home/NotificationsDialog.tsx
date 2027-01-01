@@ -57,7 +57,7 @@ function NotificationsDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="app-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -65,7 +65,7 @@ function NotificationsDialog({
       <section
         aria-labelledby="notification-dialog-title"
         aria-modal="true"
-        className="max-h-[80dvh] w-full max-w-md overflow-y-auto border-4 border-[var(--primary-black)] bg-[var(--bg)] p-5 shadow-xl"
+        className="app-dialog-panel w-full max-w-md overflow-y-auto border-4 border-[var(--primary-black)] bg-[var(--bg)] shadow-xl"
         role="dialog"
       >
         <div className="mb-4 flex items-start justify-between gap-4">

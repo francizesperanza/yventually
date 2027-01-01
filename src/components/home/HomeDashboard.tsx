@@ -51,8 +51,8 @@ function HomeDashboard({
     : ['No notifications yet.']
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[28rem] flex flex-col pt-10 items-center justify-start">
-      <div id="home-logo" className="wordmark italic w-full pr-6 text-right">yventually</div>
+    <main className="home-dashboard mx-auto min-h-dvh w-full flex flex-col pt-10 items-center justify-start">
+      <div id="home-logo" className="home-dashboard__logo wordmark italic w-full pr-6 text-right">yventually</div>
       <div id="home-upper-div" className="flex gap-3 mt-10 flex-col w-full items-center px-2">
         {isLoading ? (
           <LoadingSkeleton topic="pals" className="px-2" />
@@ -91,7 +91,7 @@ function HomeDashboard({
             type="button"
             onClick={onOpenMail}
             aria-label={`Open mail with ${activePalName}, ${unreadMailCount} unread messages`}
-            className="relative flex min-h-[18vh] w-full cursor-pointer items-end overflow-hidden border-0 bg-transparent text-left mail-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-black)]"
+            className="relative flex min-h-[10rem] w-full cursor-pointer items-end overflow-hidden border-0 bg-transparent text-left mail-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-black)]"
           >
             <div className="flex items-end pl-1 text-4xl leading-none">Mail</div>
             <div aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-10 h-full w-[30%] ws-stamp"></div>
@@ -111,7 +111,11 @@ function HomeDashboard({
         onEventsChanged={onCalendarEventsChanged}
         onRespond={onRespondToEvent}
       />
-      {loadError && <ErrorMarquee message={loadError} />}
+      {loadError && (
+        <div className="home-dashboard__error">
+          <ErrorMarquee message={loadError} />
+        </div>
+      )}
       <div id="notif-div" className="flex h-[3.5rem] w-full items-center bg-[var(--dark-yellow)]">
         <button
           type="button"
@@ -138,7 +142,7 @@ function HomeDashboard({
           </span>
         </button>
       </div>
-      <div id="home-lower-div" className="pt-20 flex flex-col gap-3 w-full mt-30 h-[3rem] items-center justify-end">
+      <footer id="home-lower-div" className="home-dashboard__footer pt-20 flex flex-col gap-3 w-full mt-30 h-[3rem] items-center justify-end">
         <div className="font-momo flex w-full items-center justify-end mr-4">
           From:
           <span className="pl-2 text-3xl italic font-instrument">{username}</span>
@@ -156,8 +160,8 @@ function HomeDashboard({
             {isLoggingOut ? 'Goodbye…' : 'Say Goodbye'}
           </span>
         </button>
-      </div>
-    </div>
+      </footer>
+    </main>
   )
 }
 
