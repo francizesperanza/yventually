@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Trash2 } from 'lucide-react'
 
 import type { AppNotification, EventResponse, HomeData } from '../../groupApi'
 
@@ -17,7 +18,9 @@ type NotificationsDialogProps = {
   notificationError: string
   respondingInvitationId: string
   respondingEventId: string
+  isDeletingNotifications: boolean
   onClose: () => void
+  onDeleteAll: () => void
   onRespond: (notification: AppNotification, decision: 'accepted' | 'declined') => void
   onRespondToEvent: (eventId: string, response: EventResponse) => Promise<void>
 }
@@ -28,7 +31,9 @@ function NotificationsDialog({
   notificationError,
   respondingInvitationId,
   respondingEventId,
+  isDeletingNotifications,
   onClose,
+  onDeleteAll,
   onRespond,
   onRespondToEvent,
 }: NotificationsDialogProps) {
@@ -65,14 +70,28 @@ function NotificationsDialog({
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id="notification-dialog-title" className="font-instrument text-3xl italic">Notifications</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close notifications"
-            className="font-momo text-2xl"
-          >
-            ×
-          </button>
+          <div className="flex items-center gap-2">
+            {notifications.length > 0 && (
+              <button
+                type="button"
+                onClick={onDeleteAll}
+                aria-label="Delete all notifications"
+                title="Delete all notifications"
+                disabled={isDeletingNotifications}
+                className="grid size-10 place-items-center disabled:opacity-60"
+              >
+                <Trash2 aria-hidden="true" className="size-5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close notifications"
+              className="font-momo text-2xl"
+            >
+              ×
+            </button>
+          </div>
         </div>
         {notificationError && <ErrorMarquee message={notificationError} />}
         {notifications.length === 0 ? (

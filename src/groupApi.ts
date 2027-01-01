@@ -21,7 +21,7 @@ export type AppNotification = {
   created_at: string
   read_at: string | null
   kind: 'group_invite' | 'group_invite_sent' | 'group_invite_response' | 'pal_message'
-    | 'event_invite' | 'event_response' | 'event_edited' | 'event_review'
+    | 'event_invite' | 'event_response' | 'event_edited' | 'event_review' | 'event_deleted'
   invitation_id: string | null
   message_id: string | null
   event_id: string | null
@@ -66,7 +66,7 @@ export type PlanningEvent = {
   color: PlanningEventColor
   location: string
   picture_paths: string[]
-  picture_urls: string[]
+  picture_urls: (string | null)[]
   response: EventRsvpStatus
   response_summary: PlanningEventResponseSummary
   response_summary_text: string
@@ -79,7 +79,7 @@ export type PlanningEventReview = {
   rating: number
   comment: string
   picture_paths: string[]
-  picture_urls: string[]
+  picture_urls: (string | null)[]
   created_at: string
   updated_at: string
 }
@@ -474,6 +474,15 @@ export async function markNotificationsRead(userId: string, notificationIds: str
   if (error) throw error
 }
 
+export async function deleteAllNotifications(userId: string) {
+  const { error } = await getClient()
+    .from('notifications')
+    .delete()
+    .eq('recipient_id', userId)
+
+  if (error) throw error
+}
+
 const PLANNING_IMAGE_BUCKET = 'planning-event-images'
 const MAX_PLANNING_IMAGE_SIZE = 5 * 1024 * 1024
 const ALLOWED_PLANNING_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -577,9 +586,7 @@ async function createPlanningPictureUrls(paths: string[]) {
     }
   }
   return paths.map((path) => {
-    const url = urlsByPath.get(path)
-    if (!url) throw new Error('Unable to create a private picture link.')
-    return url
+    return urlsByPath.get(path) ?? null
   })
 }
 
@@ -765,6 +772,59 @@ export async function updatePlanningEvent(
     const message = cleanupError instanceof Error ? cleanupError.message : 'Unable to remove old pictures.'
     throw new Error(`Event details were saved, but old pictures could not be removed: ${message}`)
   }
+}
+
+export async function deletePlanningEvent(eventId: string, userId: string): Promise<string | null> {
+  const client = getClient()
+  const { data: event, error: eventError } = await client
+    .from('planning_events')
+    .select('created_by, picture_paths')
+    .eq('id', eventId)
+    .single()
+
+  if (eventError) throw eventError
+  if (event.created_by !== userId) {
+    throw new Error('Only the event creator can delete this event.')
+  }
+
+  const { data: reviews, error: reviewsError } = await client
+    .from('planning_event_reviews')
+    .select('picture_paths')
+    .eq('event_id', eventId)
+
+  if (reviewsError) throw reviewsError
+  const picturePaths = [
+    ...event.picture_paths,
+    ...(reviews ?? []).flatMap((review) => review.picture_paths),
+  ]
+
+  const { error: prepareError } = await client.rpc('prepare_planning_event_deletion', {
+    p_event_id: eventId,
+  })
+  if (prepareError) throw prepareError
+
+  const { error: deleteError } = await client.rpc('delete_planning_event', {
+    p_event_id: eventId,
+  })
+  if (deleteError) throw deleteError
+
+  try {
+    await removePlanningPictures(picturePaths)
+  } catch (cleanupError) {
+    const message = cleanupError instanceof Error
+      ? cleanupError.message
+      : 'Unable to remove the event pictures.'
+    return `The event was deleted, but its pictures could not be removed: ${message}`
+  }
+
+  const { error: cleanupAuthorizationError } = await client.rpc('complete_planning_event_deletion', {
+    p_event_id: eventId,
+  })
+  if (cleanupAuthorizationError) {
+    return `The event was deleted, but picture cleanup authorization could not be cleared: ${cleanupAuthorizationError.message}`
+  }
+
+  return null
 }
 
 export async function respondToPlanningEvent(eventId: string, response: EventResponse) {

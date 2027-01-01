@@ -46,7 +46,7 @@ function HomeDashboard({
   onRespondToEvent,
   onLogout,
 }: HomeDashboardProps) {
-  const recentNotifications = homeData.notifications.slice(0, 3)
+  const recentNotifications = homeData.notifications.slice(0, 5)
   const hasRecentNotifications = recentNotifications.length > 0
   const notificationMessages = hasRecentNotifications
     ? recentNotifications.map((notification) => notification.message)

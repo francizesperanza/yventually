@@ -310,8 +310,8 @@
 
 .calendar-day--today .calendar-date {
   z-index: 3;
-  width: 3.75rem;
-  height: 3.75rem;
+  width: 3.2rem;
+  height: 3.2rem;
   font-family: var(--font-momo);
   font-size: 1.4rem;
   background: url('./assets/yventually-today.svg') center / contain no-repeat;

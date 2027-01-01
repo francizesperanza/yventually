@@ -7,6 +7,7 @@ import MailDialog, { type MailTab } from './components/home/MailDialog'
 import NotificationsDialog from './components/home/NotificationsDialog'
 import {
   createGroupInvites,
+  deleteAllNotifications,
   getPalDisplayName,
   loadPalMessages,
   loadHomeData,
@@ -66,6 +67,7 @@ function App({ username, userId, onLogout }: AppProps) {
   const [isSendingMail, setIsSendingMail] = useState(false)
   const [isNotificationDialogOpen, setIsNotificationDialogOpen] = useState(false)
   const [notificationError, setNotificationError] = useState('')
+  const [isDeletingNotifications, setIsDeletingNotifications] = useState(false)
   const [respondingInvitationId, setRespondingInvitationId] = useState('')
   const [respondingEventId, setRespondingEventId] = useState('')
   const [calendarRefreshKey, setCalendarRefreshKey] = useState(0)
@@ -260,6 +262,20 @@ function App({ username, userId, onLogout }: AppProps) {
     }
   }
 
+  const handleDeleteAllNotifications = async () => {
+    setNotificationError('')
+    setIsDeletingNotifications(true)
+
+    try {
+      await deleteAllNotifications(userId)
+      await refreshHomeData()
+    } catch (error) {
+      setNotificationError(error instanceof Error ? error.message : 'Unable to delete your notifications.')
+    } finally {
+      setIsDeletingNotifications(false)
+    }
+  }
+
   const handleInvitationResponse = async (
     invitation: AppNotification,
     decision: 'accepted' | 'declined',
@@ -378,7 +394,9 @@ function App({ username, userId, onLogout }: AppProps) {
           notificationError={notificationError}
           respondingInvitationId={respondingInvitationId}
           respondingEventId={respondingEventId}
+          isDeletingNotifications={isDeletingNotifications}
           onClose={() => setIsNotificationDialogOpen(false)}
+          onDeleteAll={() => void handleDeleteAllNotifications()}
           onRespond={(notification, decision) => void handleInvitationResponse(notification, decision)}
           onRespondToEvent={handleRespondToEvent}
         />

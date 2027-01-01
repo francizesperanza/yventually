@@ -227,6 +227,7 @@ function Calendar({
   const [expandedWeekKey, setExpandedWeekKey] = useState('')
   const [expandedEventId, setExpandedEventId] = useState('')
   const [dialog, setDialog] = useState<CalendarDialogState>(null)
+  const [eventDeleteWarning, setEventDeleteWarning] = useState('')
 
   const changeMonth = (amount: number) => {
     setExpandedWeekKey('')
@@ -343,12 +344,13 @@ function Calendar({
           <ChevronRight aria-hidden="true" />
         </button>
       </div>
-      <div className="calendar-weekdays" aria-hidden="true">
+      <div className="calendar-weekdays mb-3" aria-hidden="true">
         {WEEKDAYS.map((day) => (
           <div className="calendar-weekday" key={day}>{day}</div>
         ))}
       </div>
       {visibleEventError && <p className="calendar-error font-momo text-sm" role="alert">{visibleEventError}</p>}
+      {eventDeleteWarning && <p className="calendar-error font-momo text-sm" role="alert">{eventDeleteWarning}</p>}
       <div className="calendar-grid">
         {Array.from({ length: 6 }, (_, weekIndex) => {
           const week = dates.slice(weekIndex * 7, weekIndex * 7 + 7)
@@ -484,6 +486,7 @@ function Calendar({
           event={dialogEvent}
           onClose={() => setDialog(null)}
           onSaved={onEventsChanged}
+          onDeleteWarning={setEventDeleteWarning}
           onRespond={onRespond}
         />
       )}

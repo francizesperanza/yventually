@@ -1,10 +1,11 @@
-import { Download, ImagePlus, MapPin, Star, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Download, ImagePlus, MapPin, Star, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import ErrorMarquee from '../../ErrorMarquee'
 import {
   createPlanningEvent,
+  deletePlanningEvent,
   getPalDisplayName,
   isPlanningEventComplete,
   loadPlanningEventReviews,
@@ -29,6 +30,7 @@ type PlanningEventDialogProps = {
   event?: PlanningEvent
   onClose: () => void
   onSaved: () => Promise<void>
+  onDeleteWarning: (warning: string) => void
   onRespond: (eventId: string, response: EventResponse) => Promise<void>
 }
 
@@ -102,6 +104,18 @@ function PicturePreviews({ files, previewUrls }: { files: File[]; previewUrls: s
           imageClassName="aspect-square w-full border-2 border-[var(--primary-black)] object-cover"
         />
       ))}
+    </div>
+  )
+}
+
+function UnavailablePicture({ label }: { label: string }) {
+  return (
+    <div
+      role="img"
+      aria-label={label}
+      className="grid aspect-square w-full place-items-center border-2 border-[var(--primary-black)] bg-[var(--light-gray)] p-2 text-center font-momo text-xs"
+    >
+      Picture unavailable
     </div>
   )
 }
@@ -378,6 +392,7 @@ function PlanningEventDialog({
   event,
   onClose,
   onSaved,
+  onDeleteWarning,
   onRespond,
 }: PlanningEventDialogProps) {
   const isCreator = event?.created_by === userId
@@ -395,6 +410,8 @@ function PlanningEventDialog({
   const eventPicturePreviews = usePicturePreviewUrls()
   const [retainedPicturePaths, setRetainedPicturePaths] = useState(event?.picture_paths ?? [])
   const [isSaving, setIsSaving] = useState(false)
+  const [isDeletingEvent, setIsDeletingEvent] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [error, setError] = useState('')
 
   const handlePictureSelection = (input: HTMLInputElement) => {
@@ -455,6 +472,26 @@ function PlanningEventDialog({
     }
   }
 
+  const handleDeleteEvent = async () => {
+    if (!event || !isCreator) return
+
+    setDeleteError('')
+    onDeleteWarning('')
+    setIsDeletingEvent(true)
+    try {
+      const cleanupWarning = await deletePlanningEvent(event.id, userId)
+      await onSaved()
+      if (cleanupWarning) onDeleteWarning(cleanupWarning)
+      onClose()
+    } catch (deleteEventError) {
+      setDeleteError(
+        deleteEventError instanceof Error ? deleteEventError.message : 'Unable to delete this event.',
+      )
+    } finally {
+      setIsDeletingEvent(false)
+    }
+  }
+
   const titleText = mode === 'create'
     ? 'Plan an event'
     : mode === 'edit'
@@ -465,7 +502,7 @@ function PlanningEventDialog({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onClick={(clickEvent) => {
-        if (clickEvent.target === clickEvent.currentTarget && !isSaving) onClose()
+        if (clickEvent.target === clickEvent.currentTarget && !isSaving && !isDeletingEvent) onClose()
       }}
     >
       <section
@@ -481,16 +518,31 @@ function PlanningEventDialog({
             </h2>
             <p className="font-momo text-sm">Plans with {getPalDisplayName(group)}</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSaving}
-            aria-label="Close event"
-            className="font-momo text-2xl disabled:opacity-50"
-          >
-            ×
-          </button>
+          <div className="flex items-center gap-2">
+            {mode === 'edit' && event && isCreator && (
+              <button
+                type="button"
+                onClick={() => void handleDeleteEvent()}
+                disabled={isSaving || isDeletingEvent}
+                aria-label="Delete event"
+                title="Delete event"
+                className="grid size-10 place-items-center disabled:opacity-50"
+              >
+                <Trash2 aria-hidden="true" className="size-5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSaving || isDeletingEvent}
+              aria-label="Close event"
+              className="font-momo text-2xl disabled:opacity-50"
+            >
+              ×
+            </button>
+          </div>
         </div>
+        {deleteError && <ErrorMarquee message={deleteError} />}
 
         {event && eventIsComplete && (
           <nav aria-label="Event sections" className="mb-4 grid grid-cols-2 gap-2">
@@ -510,6 +562,7 @@ function PlanningEventDialog({
 
         {event && activeTab === 'reviews' && eventIsComplete ? (
           <EventReviews
+            key={event.id}
             event={event}
             userId={userId}
           />
@@ -615,12 +668,14 @@ function PlanningEventDialog({
                   {event.picture_paths.map((path, index) => (
                     retainedPicturePaths.includes(path) && (
                       <div className="relative" key={path}>
-                        <PictureViewer
-                          src={event.picture_urls[index]}
-                          alt={`Event picture ${index + 1}`}
-                          fileName={path.split('/').pop() || `event-picture-${index + 1}`}
-                          imageClassName="aspect-square w-full border-2 border-[var(--primary-black)] object-cover"
-                        />
+                        {event.picture_urls[index]
+                          ? <PictureViewer
+                              src={event.picture_urls[index]}
+                              alt={`Event picture ${index + 1}`}
+                              fileName={path.split('/').pop() || `event-picture-${index + 1}`}
+                              imageClassName="aspect-square w-full border-2 border-[var(--primary-black)] object-cover"
+                            />
+                          : <UnavailablePicture label={`Event picture ${index + 1} unavailable`} />}
                         <button
                           type="button"
                           aria-label={`Remove event picture ${index + 1}`}
@@ -647,7 +702,7 @@ function PlanningEventDialog({
             {error && <ErrorMarquee message={error} />}
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || isDeletingEvent}
               className="min-h-12 border-2 border-[var(--primary-black)] bg-[var(--primary-yellow)] px-4 font-momo disabled:opacity-60"
             >
               {isSaving ? 'Saving…' : mode === 'create' ? 'Send event invite' : 'Save event'}
@@ -735,13 +790,18 @@ function EventDetails({
       {event.picture_urls.length > 0 && (
         <div className="flex justify-center gap-2 border-2 border-dashed border-[var(--primary-black)] p-2">
           {event.picture_urls.map((url, index) => (
-            <PictureViewer
-              key={event.picture_paths[index]}
-              src={url}
-              alt={`Event picture ${index + 1}`}
-              fileName={event.picture_paths[index]?.split('/').pop() || `event-picture-${index + 1}`}
-              imageClassName="aspect-square w-full border-2 border-[var(--primary-black)] object-cover"
-            />
+            url
+              ? <PictureViewer
+                  key={event.picture_paths[index]}
+                  src={url}
+                  alt={`Event picture ${index + 1}`}
+                  fileName={event.picture_paths[index]?.split('/').pop() || `event-picture-${index + 1}`}
+                  imageClassName="aspect-square w-full border-2 border-[var(--primary-black)] object-cover"
+                />
+              : <UnavailablePicture
+                  key={event.picture_paths[index]}
+                  label={`Event picture ${index + 1} unavailable`}
+                />
           ))}
         </div>
       )}
@@ -779,6 +839,7 @@ function EventReviews({
   const [reviews, setReviews] = useState<PlanningEventReview[] | null>(null)
   const [error, setError] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
+  const [isReviewEditorOpen, setIsReviewEditorOpen] = useState(false)
 
   useEffect(() => {
     let isActive = true
@@ -824,37 +885,57 @@ function EventReviews({
       {error && <ErrorMarquee message={error} />}
       {reviews?.length === 0 && <p className="font-momo">No reviews yet.</p>}
       {reviews?.map((review) => (
-        <article key={review.reviewer_id} className="border-2 border-[var(--primary-black)] bg-[var(--light-yellow)] p-3">
+        <article key={review.reviewer_id} className="border-2 border-dashed border-[var(--primary-gray)] bg-[var(--light-gray)] p-3">
           <div className="flex items-start justify-between gap-3">
-            <h3 className="font-momo">{review.reviewer_name}</h3>
+            <h3 className="font-momo text-xl">{review.reviewer_name}</h3>
             <span className="font-momo" aria-label={`${review.rating} out of 5 stars`}>
               {review.rating}/5 ★
             </span>
           </div>
-          {review.comment && <p className="mt-2 whitespace-pre-wrap font-momo">{review.comment}</p>}
+          {review.comment && <p className="mt-2 whitespace-pre-wrap font-instrument text-xl leading-none text-justify">{review.comment}</p>}
           {review.picture_urls.length > 0 && (
             <div className="mt-3 grid grid-cols-3 gap-2">
               {review.picture_urls.map((url, index) => (
-                <PictureViewer
-                  key={review.picture_paths[index]}
-                  src={url}
-                  alt={`Review picture ${index + 1} from ${review.reviewer_name}`}
-                  fileName={review.picture_paths[index]?.split('/').pop() || `review-picture-${index + 1}`}
-                  imageClassName="aspect-square w-full border border-[var(--primary-black)] object-cover"
-                />
+                url
+                  ? <PictureViewer
+                      key={review.picture_paths[index]}
+                      src={url}
+                      alt={`Review picture ${index + 1} from ${review.reviewer_name}`}
+                      fileName={review.picture_paths[index]?.split('/').pop() || `review-picture-${index + 1}`}
+                      imageClassName="aspect-square w-full border border-[var(--primary-black)] object-cover"
+                    />
+                  : <UnavailablePicture
+                      key={review.picture_paths[index]}
+                      label={`Review picture ${index + 1} from ${review.reviewer_name} unavailable`}
+                    />
               ))}
             </div>
           )}
         </article>
       ))}
       {event.response === 'accepted' ? (
-        <ReviewEditor
-          key={`${event.id}-${ownReview?.updated_at ?? 'new'}`}
-          eventId={event.id}
-          userId={userId}
-          review={ownReview}
-          onSaved={() => setReloadCount((count) => count + 1)}
-        />
+        <>
+          <button
+            type="button"
+            aria-expanded={isReviewEditorOpen}
+            aria-controls="planning-review-editor"
+            onClick={() => setIsReviewEditorOpen((isOpen) => !isOpen)}
+            className="min-h-11 self-center border-2 border-[var(--primary-black)] bg-[var(--primary-yellow)] px-3 font-momo"
+          >
+            {isReviewEditorOpen
+              ? 'Close review form'
+              : ownReview ? 'Edit your review' : 'Write a review'}
+          </button>
+          <div id="planning-review-editor" hidden={!isReviewEditorOpen}>
+            <ReviewEditor
+              key={`${event.id}-${ownReview?.updated_at ?? 'new'}`}
+              eventId={event.id}
+              userId={userId}
+              review={ownReview}
+              onSaved={() => setReloadCount((count) => count + 1)}
+            />
+          </div>
+        </>
       ) : (
         <p className="font-momo text-sm">Only accepted attendees can leave a review.</p>
       )}
@@ -960,17 +1041,19 @@ function ReviewEditor({
       </label>
       {review && retainedPicturePaths.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="font-momo">Current review pictures</p>
+          <p className="font-instrument text-xl">Current review pictures</p>
           <div className="grid grid-cols-3 gap-2">
             {review.picture_paths.map((path, index) => (
               retainedPicturePaths.includes(path) && (
                 <div className="relative" key={path}>
-                  <PictureViewer
-                    src={review.picture_urls[index]}
-                    alt={`Review picture ${index + 1}`}
-                    fileName={path.split('/').pop() || `review-picture-${index + 1}`}
-                    imageClassName="aspect-square w-full border-2 border-[var(--primary-black)] object-cover"
-                  />
+                {review.picture_urls[index]
+                  ? <PictureViewer
+                      src={review.picture_urls[index]}
+                      alt={`Review picture ${index + 1}`}
+                      fileName={path.split('/').pop() || `review-picture-${index + 1}`}
+                      imageClassName="aspect-square w-full border-2 border-[var(--primary-black)] object-cover"
+                    />
+                  : <UnavailablePicture label={`Review picture ${index + 1} unavailable`} />}
                   <button
                     type="button"
                     aria-label={`Remove review picture ${index + 1}`}
