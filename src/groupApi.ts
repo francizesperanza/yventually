@@ -176,29 +176,115 @@ export async function loadHomeData(userId: string): Promise<HomeData> {
   if (membershipError) throw membershipError
 
   const groupIds = [...new Set((memberships ?? []).map((membership) => membership.group_id))]
-  let groups: PlanningGroup[] = []
-  if (groupIds.length > 0) {
-    const { data: groupRows, error: groupError } = await client
+  const groupRowsPromise = (async () => {
+    if (groupIds.length === 0) return []
+
+    const { data, error } = await client
       .from('groups')
       .select('id, name, kind, created_at')
       .in('id', groupIds)
       .order('created_at', { ascending: false })
+    if (error) throw error
+    return data ?? []
+  })()
 
-    if (groupError) throw groupError
+  const notificationFields = 'id, kind, message, created_at, read_at, invitation_id, message_id'
+  const notificationsPromise = (async (): Promise<{
+    notifications: Omit<AppNotification, 'event_response'>[]
+    planningEventsEnabled: boolean
+  }> => {
+    const { data, error } = await client
+      .from('notifications')
+      .select(`${notificationFields}, event_id`)
+      .eq('recipient_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(50)
 
-    const coupleGroupIds = (groupRows ?? [])
+    if (!error) {
+      return {
+        notifications: (data ?? []) as Omit<AppNotification, 'event_response'>[],
+        planningEventsEnabled: true,
+      }
+    }
+    if (!isMissingEventIdColumn(error)) throw error
+
+    const { data: legacyRows, error: legacyError } = await client
+      .from('notifications')
+      .select(notificationFields)
+      .eq('recipient_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(50)
+
+    if (legacyError) throw legacyError
+    return {
+      notifications: (legacyRows ?? []).map((notification) => ({
+        ...notification,
+        event_id: null,
+      })) as Omit<AppNotification, 'event_response'>[],
+      planningEventsEnabled: false,
+    }
+  })()
+
+  const unreadCountPromise = (async () => {
+    const { count, error } = await client
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('recipient_id', userId)
+      .is('read_at', null)
+
+    if (error) throw error
+    return count ?? 0
+  })()
+
+  const unreadMailNotificationsPromise = (async () => {
+    const { data, error } = await client
+      .from('notifications')
+      .select('message_id')
+      .eq('recipient_id', userId)
+      .eq('kind', 'pal_message')
+      .is('read_at', null)
+
+    if (error) throw error
+    return data ?? []
+  })()
+
+  const [groupRows, notificationResult, unreadCount, unreadMailNotifications] = await Promise.all([
+    groupRowsPromise,
+    notificationsPromise,
+    unreadCountPromise,
+    unreadMailNotificationsPromise,
+  ])
+  const notifications = notificationResult.notifications
+
+  let groups: PlanningGroup[] = []
+  if (groupIds.length > 0) {
+    const coupleGroupIds = groupRows
       .filter((group) => group.kind === 'couple')
       .map((group) => group.id)
     const coupleGroupIdSet = new Set(coupleGroupIds)
-    const { data: groupMembers, error: groupMembersError } = await client
-      .from('group_members')
-      .select('group_id, user_id')
-      .in('group_id', groupIds)
-
-    if (groupMembersError) throw groupMembersError
+    const [groupMembers, coupleNicknames] = await Promise.all([
+      (async () => {
+        const { data, error } = await client
+          .from('group_members')
+          .select('group_id, user_id')
+          .in('group_id', groupIds)
+        if (error) throw error
+        return data ?? []
+      })(),
+      (async () => {
+        if (coupleGroupIds.length === 0) return []
+        const { data, error } = await client
+          .from('couple_nicknames')
+          .select('group_id, nickname')
+          .eq('user_id', userId)
+          .in('group_id', coupleGroupIds)
+        if (error) throw error
+        return data ?? []
+      })(),
+    ])
 
     const partnerIds = [...new Set(
-      (groupMembers ?? [])
+      groupMembers
         .filter((member) => member.user_id !== userId && coupleGroupIdSet.has(member.group_id))
         .map((member) => member.user_id),
     )]
@@ -213,149 +299,92 @@ export async function loadHomeData(userId: string): Promise<HomeData> {
       partnerProfiles = data ?? []
     }
 
-    let coupleNicknames: { group_id: string; nickname: string }[] = []
-    if (coupleGroupIds.length > 0) {
-      const { data, error } = await client
-        .from('couple_nicknames')
-        .select('group_id, nickname')
-        .eq('user_id', userId)
-        .in('group_id', coupleGroupIds)
-
-      if (error) throw error
-      coupleNicknames = data ?? []
-    }
-
     const partnerIdByGroupId = new Map(
-      (groupMembers ?? [])
+      groupMembers
         .filter((member) => member.user_id !== userId && coupleGroupIdSet.has(member.group_id))
         .map((member) => [member.group_id, member.user_id]),
     )
     const usernameById = new Map(partnerProfiles.map((profile) => [profile.id, profile.username]))
     const nicknameByGroupId = new Map(coupleNicknames.map((nickname) => [nickname.group_id, nickname.nickname]))
 
-    groups = (groupRows ?? []).map((group) => ({
+    groups = groupRows.map((group) => ({
       ...group,
       partnerUsername: usernameById.get(partnerIdByGroupId.get(group.id) ?? '') ?? null,
       partnerNickname: nicknameByGroupId.get(group.id) ?? null,
     })) as PlanningGroup[]
   }
 
-  const notificationFields = 'id, kind, message, created_at, read_at, invitation_id, message_id'
-  const { data: eventNotificationRows, error: notificationError } = await client
-    .from('notifications')
-    .select(`${notificationFields}, event_id`)
-    .eq('recipient_id', userId)
-    .order('created_at', { ascending: false })
-    .limit(50)
-
-  let notifications: Omit<AppNotification, 'event_response'>[]
-  let planningEventsEnabled = true
-  if (notificationError) {
-    if (!isMissingEventIdColumn(notificationError)) throw notificationError
-
-    const { data: legacyNotificationRows, error: legacyNotificationError } = await client
-      .from('notifications')
-      .select(notificationFields)
-      .eq('recipient_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(50)
-
-    if (legacyNotificationError) throw legacyNotificationError
-
-    notifications = (legacyNotificationRows ?? []).map((notification) => ({
-      ...notification,
-      event_id: null,
-    }))
-    planningEventsEnabled = false
-  } else {
-    notifications = eventNotificationRows ?? []
-  }
-
   const eventIds = [...new Set(
-    (notifications ?? [])
+    notifications
       .map((notification) => notification.event_id)
       .filter((id): id is string => typeof id === 'string'),
   )]
-  let eventResponsesById = new Map<string, EventRsvpStatus>()
-  if (eventIds.length > 0) {
-    const { data, error } = await client
-      .from('planning_event_attendees')
-      .select('event_id, response')
-      .eq('user_id', userId)
-      .in('event_id', eventIds)
-
-    if (error) throw error
-    eventResponsesById = new Map(
-      (data ?? []).map((attendee) => [attendee.event_id, attendee.response as EventRsvpStatus]),
-    )
-  }
-
-  const { count: unreadCount, error: unreadCountError } = await client
-    .from('notifications')
-    .select('id', { count: 'exact', head: true })
-    .eq('recipient_id', userId)
-    .is('read_at', null)
-
-  if (unreadCountError) throw unreadCountError
-
-  const { data: unreadMailNotifications, error: unreadMailError } = await client
-    .from('notifications')
-    .select('message_id')
-    .eq('recipient_id', userId)
-    .eq('kind', 'pal_message')
-    .is('read_at', null)
-
-  if (unreadMailError) throw unreadMailError
-
   const unreadMailMessageIds = [...new Set(
-    (unreadMailNotifications ?? [])
+    unreadMailNotifications
       .map((notification) => notification.message_id)
       .filter((id): id is string => typeof id === 'string'),
   )]
-  const unreadMailCountByGroup: Record<string, number> = {}
-  if (unreadMailMessageIds.length > 0) {
-    const { data: unreadMailMessages, error: unreadMailMessagesError } = await client
-      .from('pal_messages')
-      .select('id, group_id')
-      .in('id', unreadMailMessageIds)
-
-    if (unreadMailMessagesError) throw unreadMailMessagesError
-
-    for (const message of unreadMailMessages ?? []) {
-      unreadMailCountByGroup[message.group_id] = (unreadMailCountByGroup[message.group_id] ?? 0) + 1
-    }
-  }
-
   const invitationIds = [...new Set(
-    (notifications ?? [])
+    notifications
       .map((notification) => notification.invitation_id)
       .filter((id): id is string => typeof id === 'string'),
   )]
-  let pendingInvitations: PendingInvitation[] = []
-  if (invitationIds.length > 0) {
-    const { data, error } = await client
-      .from('group_invitations')
-      .select('id, status, invitee_user_id')
-      .eq('invitee_user_id', userId)
-      .eq('status', 'pending')
-      .in('id', invitationIds)
 
-    if (error) throw error
-    pendingInvitations = data ?? []
-  }
+  const [eventResponsesById, unreadMailCountByGroup, pendingInvitations] = await Promise.all([
+    (async () => {
+      if (eventIds.length === 0) return new Map<string, EventRsvpStatus>()
+      const { data, error } = await client
+        .from('planning_event_attendees')
+        .select('event_id, response')
+        .eq('user_id', userId)
+        .in('event_id', eventIds)
+
+      if (error) throw error
+      return new Map(
+        (data ?? []).map((attendee) => [attendee.event_id, attendee.response as EventRsvpStatus]),
+      )
+    })(),
+    (async () => {
+      const counts: Record<string, number> = {}
+      if (unreadMailMessageIds.length === 0) return counts
+
+      const { data, error } = await client
+        .from('pal_messages')
+        .select('id, group_id')
+        .in('id', unreadMailMessageIds)
+      if (error) throw error
+
+      for (const message of data ?? []) {
+        counts[message.group_id] = (counts[message.group_id] ?? 0) + 1
+      }
+      return counts
+    })(),
+    (async () => {
+      if (invitationIds.length === 0) return []
+      const { data, error } = await client
+        .from('group_invitations')
+        .select('id, status, invitee_user_id')
+        .eq('invitee_user_id', userId)
+        .eq('status', 'pending')
+        .in('id', invitationIds)
+
+      if (error) throw error
+      return data ?? []
+    })(),
+  ])
 
   return {
-    groups: groups as PlanningGroup[],
-    notifications: (notifications ?? []).map((notification) => ({
+    groups,
+    notifications: notifications.map((notification) => ({
       ...notification,
       event_response: notification.event_id
         ? eventResponsesById.get(notification.event_id) ?? null
         : null,
     })) as AppNotification[],
     pendingInvitations: pendingInvitations as PendingInvitation[],
-    unreadCount: unreadCount ?? 0,
+    unreadCount,
     unreadMailCountByGroup,
-    planningEventsEnabled,
+    planningEventsEnabled: notificationResult.planningEventsEnabled,
   }
 }
 
@@ -774,7 +803,10 @@ export async function updatePlanningEvent(
   }
 }
 
-export async function deletePlanningEvent(eventId: string, userId: string): Promise<string | null> {
+export async function loadPlanningEventDeletionPicturePaths(
+  eventId: string,
+  userId: string,
+): Promise<string[]> {
   const client = getClient()
   const { data: event, error: eventError } = await client
     .from('planning_events')
@@ -797,7 +829,14 @@ export async function deletePlanningEvent(eventId: string, userId: string): Prom
     ...event.picture_paths,
     ...(reviews ?? []).flatMap((review) => review.picture_paths),
   ]
+  return picturePaths
+}
 
+export async function deletePlanningEvent(
+  eventId: string,
+  picturePaths: string[],
+): Promise<string | null> {
+  const client = getClient()
   const { error: prepareError } = await client.rpc('prepare_planning_event_deletion', {
     p_event_id: eventId,
   })

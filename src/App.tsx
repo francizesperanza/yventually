@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 
 import HomeDashboard from './components/home/HomeDashboard'
@@ -20,10 +21,10 @@ import {
   type AppNotification,
   type EventResponse,
   type HomeData,
-  type PalMessage,
   type PalType,
   type PlanningGroup,
 } from './groupApi'
+import { queryKeys } from './queryClient'
 import './App.css'
 
 type AppProps = {
@@ -32,19 +33,33 @@ type AppProps = {
   onLogout: () => Promise<void>
 }
 
+const emptyHomeData: HomeData = {
+  groups: [],
+  notifications: [],
+  pendingInvitations: [],
+  unreadCount: 0,
+  unreadMailCountByGroup: {},
+  planningEventsEnabled: false,
+}
+
 function App({ username, userId, onLogout }: AppProps) {
+  const queryClient = useQueryClient()
+  const homeDataQuery = useQuery({
+    queryKey: queryKeys.home(userId),
+    queryFn: () => loadHomeData(userId),
+    refetchInterval: 30_000,
+  })
+  const homeData = homeDataQuery.data ?? emptyHomeData
+  const isLoading = homeDataQuery.isPending
+  const loadError = homeDataQuery.error instanceof Error
+    ? homeDataQuery.error.message
+    : homeDataQuery.isError
+      ? 'Unable to load your pals and notifications.'
+      : !homeDataQuery.isPending && !homeData.planningEventsEnabled
+        ? 'Apply the planning-events Supabase migration to enable event planning. Your pals are still available.'
+        : ''
   const [logoutError, setLogoutError] = useState('')
   const [isLoggingOut, setIsLoggingOut] = useState(false)
-  const [homeData, setHomeData] = useState<HomeData>({
-    groups: [],
-    notifications: [],
-    pendingInvitations: [],
-    unreadCount: 0,
-    unreadMailCountByGroup: {},
-    planningEventsEnabled: false,
-  })
-  const [isLoading, setIsLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
   const [selectedGroupId, setSelectedGroupId] = useState('')
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false)
   const [groupDialogView, setGroupDialogView] = useState<'groups' | 'new'>('new')
@@ -60,51 +75,32 @@ function App({ username, userId, onLogout }: AppProps) {
   const [isMailDialogOpen, setIsMailDialogOpen] = useState(false)
   const [mailDialogView, setMailDialogView] = useState<MailTab>('inbox')
   const [mailGroupId, setMailGroupId] = useState('')
-  const [mailMessages, setMailMessages] = useState<PalMessage[]>([])
   const [mailDraft, setMailDraft] = useState('')
   const [mailError, setMailError] = useState('')
-  const [isLoadingMail, setIsLoadingMail] = useState(false)
   const [isSendingMail, setIsSendingMail] = useState(false)
   const [isNotificationDialogOpen, setIsNotificationDialogOpen] = useState(false)
   const [notificationError, setNotificationError] = useState('')
   const [isDeletingNotifications, setIsDeletingNotifications] = useState(false)
   const [respondingInvitationId, setRespondingInvitationId] = useState('')
   const [respondingEventId, setRespondingEventId] = useState('')
-  const [calendarRefreshKey, setCalendarRefreshKey] = useState(0)
   const navigate = useNavigate()
 
+  const mailMessagesQuery = useQuery({
+    queryKey: queryKeys.palMessages(userId, mailGroupId),
+    queryFn: () => loadPalMessages(mailGroupId),
+    enabled: isMailDialogOpen && Boolean(mailGroupId),
+  })
+
   const refreshHomeData = useCallback(async () => {
-    try {
-      const data = await loadHomeData(userId)
-      setHomeData(data)
-      setCalendarRefreshKey((key) => key + 1)
-      setLoadError(data.planningEventsEnabled
-        ? ''
-        : 'Apply the planning-events Supabase migration to enable event planning. Your pals are still available.')
-      setSelectedGroupId((currentId) => (
-        data.groups.some((group) => group.id === currentId)
-          ? currentId
-          : data.groups[0]?.id ?? ''
-      ))
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Unable to load your pals and notifications.')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [userId])
+    await queryClient.invalidateQueries({ queryKey: queryKeys.home(userId) })
+  }, [queryClient, userId])
 
   const handleCalendarEventsChanged = useCallback(async () => {
-    await refreshHomeData()
-  }, [refreshHomeData])
-
-  useEffect(() => {
-    void refreshHomeData()
-    const interval = window.setInterval(() => {
-      void refreshHomeData()
-    }, 15000)
-
-    return () => window.clearInterval(interval)
-  }, [refreshHomeData])
+    await Promise.all([
+      refreshHomeData(),
+      queryClient.invalidateQueries({ queryKey: queryKeys.planningEventsForUser(userId) }),
+    ])
+  }, [queryClient, refreshHomeData, userId])
 
   const handleOpenInviteDialog = () => {
     setPalType('group')
@@ -186,35 +182,32 @@ function App({ username, userId, onLogout }: AppProps) {
     }
   }
 
-  const handleLoadMail = async (pal: PlanningGroup, markInboxRead = false) => {
+  const handleMarkInboxRead = async (pal: PlanningGroup) => {
     setMailError('')
-    setIsLoadingMail(true)
 
     try {
-      const messages = await loadPalMessages(pal.id)
-      setMailMessages(messages)
-      if (markInboxRead) {
-        const receivedMessageIds = messages
-          .filter((message) => message.sender_id !== userId)
-          .map((message) => message.id)
-        await markPalMessagesRead(userId, receivedMessageIds)
-        await refreshHomeData()
-      }
+      const messages = await queryClient.fetchQuery({
+        queryKey: queryKeys.palMessages(userId, pal.id),
+        queryFn: () => loadPalMessages(pal.id),
+        staleTime: 0,
+      })
+      const receivedMessageIds = messages
+        .filter((message) => message.sender_id !== userId)
+        .map((message) => message.id)
+      await markPalMessagesRead(userId, receivedMessageIds)
+      await refreshHomeData()
     } catch (error) {
       setMailError(error instanceof Error ? error.message : 'Unable to load your mail.')
-    } finally {
-      setIsLoadingMail(false)
     }
   }
 
   const handleOpenMail = (pal: PlanningGroup) => {
     setMailGroupId(pal.id)
     setMailDialogView('inbox')
-    setMailMessages([])
     setMailDraft('')
     setMailError('')
     setIsMailDialogOpen(true)
-    void handleLoadMail(pal, true)
+    void handleMarkInboxRead(pal)
   }
 
   const handleSendMail = async (
@@ -239,7 +232,10 @@ function App({ username, userId, onLogout }: AppProps) {
       await sendPalMessage(pal.id, body)
       setMailDraft('')
       setMailDialogView('sent')
-      void handleLoadMail(pal)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.palMessages(userId, pal.id) }),
+        refreshHomeData(),
+      ])
     } catch (error) {
       setMailError(error instanceof Error ? error.message : 'Unable to send your mail.')
     } finally {
@@ -299,7 +295,7 @@ function App({ username, userId, onLogout }: AppProps) {
 
     try {
       await respondToPlanningEvent(eventId, response)
-      await refreshHomeData()
+      await handleCalendarEventsChanged()
     } finally {
       setRespondingEventId('')
     }
@@ -320,6 +316,7 @@ function App({ username, userId, onLogout }: AppProps) {
   }
 
   const activeGroup = homeData.groups.find((group) => group.id === selectedGroupId)
+    ?? homeData.groups[0]
   const activePalName = activeGroup ? getPalDisplayName(activeGroup) : ''
   const activeUnreadMailCount = activeGroup
     ? homeData.unreadMailCountByGroup[activeGroup.id] ?? 0
@@ -338,7 +335,6 @@ function App({ username, userId, onLogout }: AppProps) {
         planningEventsEnabled={homeData.planningEventsEnabled}
         userId={userId}
         activeGroup={activeGroup}
-        calendarRefreshKey={calendarRefreshKey}
         activePalName={activePalName}
         unreadMailCount={activeUnreadMailCount}
         loadError={loadError}
@@ -356,7 +352,7 @@ function App({ username, userId, onLogout }: AppProps) {
       {isInviteDialogOpen && (
         <InviteDialog
           homeData={homeData}
-          selectedGroupId={selectedGroupId}
+          selectedGroupId={activeGroup?.id ?? ''}
           groupDialogView={groupDialogView}
           palType={palType}
           groupName={groupName}
@@ -407,10 +403,16 @@ function App({ username, userId, onLogout }: AppProps) {
           userId={userId}
           username={username}
           view={mailDialogView}
-          messages={mailMessages}
+          messages={mailMessagesQuery.data ?? []}
           draft={mailDraft}
-          error={mailError}
-          isLoading={isLoadingMail}
+          error={mailError || (
+            mailMessagesQuery.error instanceof Error
+              ? mailMessagesQuery.error.message
+              : mailMessagesQuery.isError
+                ? 'Unable to load your mail.'
+                : ''
+          )}
+          isLoading={mailMessagesQuery.isPending}
           isSending={isSendingMail}
           onClose={() => setIsMailDialogOpen(false)}
           onChangeView={(view) => {

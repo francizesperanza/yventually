@@ -1,4 +1,5 @@
 import { Download, ImagePlus, MapPin, Star, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -8,11 +9,13 @@ import {
   deletePlanningEvent,
   getPalDisplayName,
   isPlanningEventComplete,
+  loadPlanningEventDeletionPicturePaths,
   loadPlanningEventReviews,
   savePlanningEventReview,
   updatePlanningEvent,
 } from '../../groupApi'
 import LoadingSkeleton from '../LoadingSkeleton'
+import { queryKeys } from '../../queryClient'
 import type {
   EventResponse,
   PlanningEvent,
@@ -395,6 +398,7 @@ function PlanningEventDialog({
   onDeleteWarning,
   onRespond,
 }: PlanningEventDialogProps) {
+  const queryClient = useQueryClient()
   const isCreator = event?.created_by === userId
   const eventIsComplete = event ? isPlanningEventComplete(event) : false
   const [activeTab, setActiveTab] = useState<'details' | 'reviews'>('details')
@@ -479,7 +483,14 @@ function PlanningEventDialog({
     onDeleteWarning('')
     setIsDeletingEvent(true)
     try {
-      const cleanupWarning = await deletePlanningEvent(event.id, userId)
+      const deletionQueryKey = queryKeys.planningEventDeletion(event.id, userId)
+      const picturePaths = await queryClient.fetchQuery({
+        queryKey: deletionQueryKey,
+        queryFn: () => loadPlanningEventDeletionPicturePaths(event.id, userId),
+        staleTime: 0,
+      })
+      const cleanupWarning = await deletePlanningEvent(event.id, picturePaths)
+      queryClient.removeQueries({ queryKey: deletionQueryKey, exact: true })
       await onSaved()
       if (cleanupWarning) onDeleteWarning(cleanupWarning)
       onClose()
@@ -836,55 +847,52 @@ function EventReviews({
   event: PlanningEvent
   userId: string
 }) {
-  const [reviews, setReviews] = useState<PlanningEventReview[] | null>(null)
-  const [error, setError] = useState('')
-  const [reloadCount, setReloadCount] = useState(0)
+  const queryClient = useQueryClient()
+  const reviewsQuery = useQuery({
+    queryKey: queryKeys.planningEventReviews(event.id),
+    queryFn: () => loadPlanningEventReviews(event.id),
+  })
   const [isReviewEditorOpen, setIsReviewEditorOpen] = useState(false)
 
-  useEffect(() => {
-    let isActive = true
-    loadPlanningEventReviews(event.id).then((loadedReviews) => {
-      if (isActive) setReviews(loadedReviews)
-    }).catch((loadError: unknown) => {
-      if (isActive) {
-        setError(loadError instanceof Error ? loadError.message : 'Unable to load event reviews.')
-      }
-    })
+  if (reviewsQuery.isPending) {
+    return (
+      <LoadingSkeleton topic="reviews" />
+    )
+  }
 
-    return () => {
-      isActive = false
-    }
-  }, [event.id, reloadCount])
-
-  if (reviews === null) {
+  if (reviewsQuery.isError && !reviewsQuery.data) {
     return (
       <div className="flex flex-col gap-3">
-        {error
-          ? <ErrorMarquee message={error} />
-          : <LoadingSkeleton topic="reviews" />}
-        {error && (
-          <button
-            type="button"
-            onClick={() => {
-              setError('')
-              setReloadCount((count) => count + 1)
-            }}
-            className="min-h-10 self-start border-2 border-[var(--primary-black)] px-3 font-momo"
-          >
-            Try again
-          </button>
-        )}
+        <ErrorMarquee
+          message={reviewsQuery.error instanceof Error
+            ? reviewsQuery.error.message
+            : 'Unable to load event reviews.'}
+        />
+        <button
+          type="button"
+          onClick={() => void reviewsQuery.refetch()}
+          className="min-h-10 self-start border-2 border-[var(--primary-black)] px-3 font-momo"
+        >
+          Try again
+        </button>
       </div>
     )
   }
 
-  const ownReview = reviews?.find((review) => review.reviewer_id === userId)
+  const reviews = reviewsQuery.data ?? []
+  const ownReview = reviews.find((review) => review.reviewer_id === userId)
 
   return (
     <div className="flex flex-col gap-4">
-      {error && <ErrorMarquee message={error} />}
-      {reviews?.length === 0 && <p className="font-momo">No reviews yet.</p>}
-      {reviews?.map((review) => (
+      {reviewsQuery.isError && (
+        <ErrorMarquee
+          message={reviewsQuery.error instanceof Error
+            ? reviewsQuery.error.message
+            : 'Unable to refresh event reviews.'}
+        />
+      )}
+      {reviews.length === 0 && <p className="font-momo">No reviews yet.</p>}
+      {reviews.map((review) => (
         <article key={review.reviewer_id} className="border-2 border-dashed border-[var(--primary-gray)] bg-[var(--light-gray)] p-3">
           <div className="flex items-start justify-between gap-3">
             <h3 className="font-momo text-xl">{review.reviewer_name}</h3>
@@ -932,7 +940,11 @@ function EventReviews({
               eventId={event.id}
               userId={userId}
               review={ownReview}
-              onSaved={() => setReloadCount((count) => count + 1)}
+              onSaved={() => {
+                void queryClient.invalidateQueries({
+                  queryKey: queryKeys.planningEventReviews(event.id),
+                })
+              }}
             />
           </div>
         </>

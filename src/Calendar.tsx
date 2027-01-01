@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   Ban,
   Check,
@@ -17,6 +18,7 @@ import {
   type PlanningEventColor,
   type PlanningGroup,
 } from './groupApi'
+import { queryKeys } from './queryClient'
 import LoadingSkeleton from './components/LoadingSkeleton'
 import PlanningEventDialog from './components/home/PlanningEventDialog'
 
@@ -42,7 +44,6 @@ type CalendarProps = {
   group: PlanningGroup | undefined
   planningEventsEnabled: boolean
   userId: string
-  refreshKey: number
   onEventsChanged: () => Promise<void>
   onRespond: (eventId: string, response: EventResponse) => Promise<void>
 }
@@ -210,7 +211,6 @@ function Calendar({
   group,
   planningEventsEnabled,
   userId,
-  refreshKey,
   onEventsChanged,
   onRespond,
 }: CalendarProps) {
@@ -219,11 +219,6 @@ function Calendar({
     return new Date(today.getFullYear(), today.getMonth(), 1)
   })
   const touchStartX = useRef<number | null>(null)
-  const [eventResult, setEventResult] = useState<{
-    key: string
-    events: PlanningEvent[]
-  } | null>(null)
-  const [eventError, setEventError] = useState<{ key: string; message: string } | null>(null)
   const [expandedWeekKey, setExpandedWeekKey] = useState('')
   const [expandedEventId, setExpandedEventId] = useState('')
   const [dialog, setDialog] = useState<CalendarDialogState>(null)
@@ -258,39 +253,32 @@ function Calendar({
   const rangeEndKey = rangeEnd ? dateKey(rangeEnd) : ''
   const [today] = useState(() => new Date())
   const groupId = group?.id
-  const dataKey = `${groupId ?? ''}:${rangeStartKey}:${rangeEndKey}`
-  const events = planningEventsEnabled && eventResult?.key === dataKey ? eventResult.events : []
-  const visibleEventError = planningEventsEnabled && eventError?.key === dataKey ? eventError.message : ''
+  const eventsQuery = useQuery({
+    queryKey: queryKeys.planningEvents(
+      userId,
+      groupId ?? '',
+      rangeStartKey,
+      rangeEndKey,
+    ),
+    queryFn: () => {
+      if (!groupId) throw new Error('Choose a group to load events.')
+      return loadPlanningEvents(groupId, userId, rangeStartKey, rangeEndKey)
+    },
+    enabled: Boolean(groupId && planningEventsEnabled),
+  })
+  const events = eventsQuery.data ?? []
+  const visibleEventError = eventsQuery.error instanceof Error
+    ? eventsQuery.error.message
+    : eventsQuery.isError
+      ? "Unable to load this group's events."
+      : ''
   const isLoadingEvents = Boolean(
-    groupId && planningEventsEnabled && eventResult?.key !== dataKey && eventError?.key !== dataKey,
+    groupId && planningEventsEnabled && eventsQuery.isPending,
   )
   const monthLabel = new Intl.DateTimeFormat(undefined, {
     month: 'long',
     year: 'numeric',
   }).format(visibleMonth)
-
-  useEffect(() => {
-    if (!groupId || !planningEventsEnabled) return
-
-    let isActive = true
-    loadPlanningEvents(groupId, userId, rangeStartKey, rangeEndKey).then((loadedEvents) => {
-      if (isActive) {
-        setEventResult({ key: dataKey, events: loadedEvents })
-        setEventError(null)
-      }
-    }).catch((error: unknown) => {
-      if (isActive) {
-        setEventError({
-          key: dataKey,
-          message: error instanceof Error ? error.message : "Unable to load this group's events.",
-        })
-      }
-    })
-
-    return () => {
-      isActive = false
-    }
-  }, [groupId, planningEventsEnabled, userId, rangeStartKey, rangeEndKey, refreshKey, dataKey])
 
   const dialogEvent = dialog && dialog.mode !== 'create'
     ? events.find((event) => event.id === dialog.eventId)
@@ -349,7 +337,14 @@ function Calendar({
           <div className="calendar-weekday" key={day}>{day}</div>
         ))}
       </div>
-      {visibleEventError && <p className="calendar-error font-momo text-sm" role="alert">{visibleEventError}</p>}
+      {visibleEventError && (
+        <div className="calendar-error flex items-center gap-2 font-momo text-sm" role="alert">
+          <span>{visibleEventError}</span>
+          <button type="button" onClick={() => void eventsQuery.refetch()} className="underline">
+            Try again
+          </button>
+        </div>
+      )}
       {eventDeleteWarning && <p className="calendar-error font-momo text-sm" role="alert">{eventDeleteWarning}</p>}
       <div className="calendar-grid">
         {Array.from({ length: 6 }, (_, weekIndex) => {

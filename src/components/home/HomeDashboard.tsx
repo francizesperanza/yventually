@@ -12,7 +12,6 @@ type HomeDashboardProps = {
   planningEventsEnabled: boolean
   userId: string
   activeGroup: PlanningGroup | undefined
-  calendarRefreshKey: number
   activePalName: string
   unreadMailCount: number
   loadError: string
@@ -33,7 +32,6 @@ function HomeDashboard({
   planningEventsEnabled,
   userId,
   activeGroup,
-  calendarRefreshKey,
   activePalName,
   unreadMailCount,
   loadError,
@@ -110,7 +108,6 @@ function HomeDashboard({
         group={activeGroup}
         planningEventsEnabled={planningEventsEnabled}
         userId={userId}
-        refreshKey={calendarRefreshKey}
         onEventsChanged={onCalendarEventsChanged}
         onRespond={onRespondToEvent}
       />
