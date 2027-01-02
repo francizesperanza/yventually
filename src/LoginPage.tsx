@@ -31,6 +31,7 @@ function LoginPage({
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [hasAcceptedLegalTerms, setHasAcceptedLegalTerms] = useState(false)
   const [error, setError] = useState(initialError)
   const [status, setStatus] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -60,6 +61,11 @@ function LoginPage({
 
     if (isSignup && !username.trim()) {
       setError('Please choose a username.')
+      return
+    }
+
+    if (isSignup && !hasAcceptedLegalTerms) {
+      setError('Confirm that you are at least 16 and agree to the Terms and Conditions.')
       return
     }
 
@@ -117,6 +123,11 @@ function LoginPage({
     setError('')
     setStatus('')
 
+    if (isSignup && !hasAcceptedLegalTerms) {
+      setError('Confirm that you are at least 16 and agree to the Terms and Conditions before continuing with Google.')
+      return
+    }
+
     if (!supabase) {
       setError('Authentication is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your environment.')
       return
@@ -161,6 +172,22 @@ function LoginPage({
           height="24"
         />
       </button>
+      {isSignup && (
+        <label className="mt-4 flex items-start gap-2 font-momo text-sm">
+          <input
+            type="checkbox"
+            checked={hasAcceptedLegalTerms}
+            onChange={(event) => setHasAcceptedLegalTerms(event.target.checked)}
+            className="mt-1 size-4 flex-none accent-[var(--primary-black)]"
+          />
+          <span>
+            I confirm that I am at least 16 years old, have read the{' '}
+            <Link className="text-[var(--dark-blue)] underline" to="/terms">Terms and Conditions</Link>,
+            {' '}and acknowledge the{' '}
+            <Link className="text-[var(--dark-blue)] underline" to="/privacy">Privacy Policy</Link>.
+          </span>
+        </label>
+      )}
 
       <div className="my-6 flex items-center gap-3 font-momo text-sm text-[var(--primary-gray)]">
         <span className="h-px flex-1 bg-[var(--primary-gray)] opacity-40" />

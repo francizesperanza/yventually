@@ -4,6 +4,7 @@ import type { Session, User } from '@supabase/supabase-js'
 
 import App from './App'
 import InvitePage from './InvitePage'
+import LegalPage from './LegalPage'
 import LoginPage from './LoginPage'
 import UsernameSetupPage from './UsernameSetupPage'
 import LoadingSkeleton from './components/LoadingSkeleton'
@@ -158,6 +159,8 @@ function AuthAppRoutes() {
             : <LoginPage mode="signup" initialError={sessionError} onAuthenticated={setSession} />
         }
       />
+      <Route path="/privacy" element={<LegalPage document="privacy" />} />
+      <Route path="/terms" element={<LegalPage document="terms" />} />
       <Route
         path="/choose-username"
         element={
