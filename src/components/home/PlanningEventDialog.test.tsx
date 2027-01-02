@@ -28,6 +28,7 @@ const event: PlanningEvent = {
   group_id: 'group-1',
   created_by: 'user-1',
   title: 'Picnic',
+  description: 'Bring a blanket and snacks.',
   event_date: '2026-01-01',
   all_day: true,
   start_time: null,
@@ -101,6 +102,24 @@ describe('PlanningEventDialog', () => {
 
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete event' })).not.toBeInTheDocument()
+  })
+
+  it('shows the event description to invitees in the details view only', () => {
+    const inviteeView = renderEventDialog('details', { ...event, created_by: 'pal-1' })
+
+    expect(screen.getByText('Bring a blanket and snacks.')).toBeInTheDocument()
+    inviteeView.unmount()
+
+    renderEventDialog('details')
+    expect(screen.queryByText('Bring a blanket and snacks.')).not.toBeInTheDocument()
+  })
+
+  it('lets the creator edit the event description', () => {
+    renderEventDialog('edit')
+
+    expect(screen.getByRole('textbox', { name: /Event description/ })).toHaveValue(
+      'Bring a blanket and snacks.',
+    )
   })
 
   it('keeps the review editor collapsed until requested', async () => {
