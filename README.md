@@ -1,61 +1,90 @@
 # yventually
 
-A React single-page app built with Vite, TypeScript, and Supabase.
+**Version 1.0.0**
+
+Yventually is a mobile-first planning app for couples and groups of pals. It combines private pal mail, shared invitations, and collaborative event planning in one playful interface.
+
+![Yventually hero](src/assets/hero.png)
+
+## Screenshots
+
+| Login | Sign up |
+| --- | --- |
+| ![Yventually login](docs/screenshots/login.png) | ![Yventually signup](docs/screenshots/signup.png) |
+| Home dashboard | Pal mail |
+| ![Yventually home dashboard](docs/screenshots/home.png) | ![Yventually pal mail](docs/screenshots/mail.png) |
+
+## Features
+
+- **Supabase authentication** — sign up with email and password or continue with Gmail.
+- **Username setup** — create or confirm a username after authentication.
+- **Couples** — invite exactly one partner and optionally set private nicknames.
+- **Groups** — invite up to 10 registered users and give the group a shared name.
+- **In-app invitations** — accept or decline pals from the notifications dialog.
+- **Pal mail** — send and receive messages in inbox, sent mail, and compose views.
+- **Unread indicators** — track unread mail and notifications at a glance.
+- **Shared calendar** — create, edit, and review planning events for the selected pal group.
+- **Event responses** — mark events as accepted, thinking, or declined.
+- **Responsive interface** — designed for mobile use with a full-screen dashboard and dialog panels.
+
+## Tech stack
+
+- React 19
+- TypeScript
+- Vite
+- TanStack Query
+- React Router
+- Supabase Auth, database migrations, and Edge Functions
+- Tailwind CSS
+- FullCalendar
+- Cloudflare Pages
 
 ## Local development
 
-Use Node.js 22.14.0 (see `.nvmrc`), copy `.env.example` to `.env`, and fill in the Supabase URL and publishable key for your project.
+Use Node.js 22.14.0 (see `.nvmrc`), copy `.env.example` to `.env`, and set the Supabase URL and publishable key.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Run `npm run build`, `npm test`, and `npm run lint` to verify changes.
+Verification:
 
-## Deploy to Cloudflare Pages
+```sh
+npm run build
+npm test
+npm run lint
+```
 
-Connect this repository to Cloudflare Pages and use these build settings:
+## Supabase setup
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env`. New accounts are created in Supabase Auth and `public.profiles`.
+
+In **Authentication → Passwords**, require at least 8 characters with uppercase letters, lowercase letters, digits, and symbols. Signup applies the same validation.
+
+Apply the migrations in `supabase/migrations` in filename order. The existing invitation reset migration clears groups and notifications, so do not rerun it after the later pal and planning migrations have been applied.
+
+Link the repository to Supabase and deploy the Edge Functions:
+
+```powershell
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase functions deploy create-group-invites
+npx supabase functions deploy respond-to-group-invitation
+npx supabase functions deploy send-pal-message
+```
+
+Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Unknown email addresses cannot be invited until the person signs up.
+
+## Cloudflare Pages deployment
 
 | Setting | Value |
 | --- | --- |
 | Root directory | `/` |
 | Build command | `npm run build` |
 | Build output directory | `dist` |
+| Node version | `22.14.0` |
 
-Set the `NODE_VERSION` build environment variable to `22.14.0` (also recorded in `.nvmrc`). Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for both Production and Preview builds. These `VITE_` values are included in the public browser bundle: use only the Supabase publishable key, never a service-role key or database password. Redeploy after changing them.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for Production and Preview builds. These values are public in the browser bundle, so never use a service-role key or database password.
 
-The `public/_redirects` rule sends app routes back to `index.html`, so direct visits and refreshes on routes such as `/login` and `/invite` work. After choosing a production domain, set it as the Supabase Auth site URL and add the production and Pages preview URLs to its allowed redirect URLs.
-
-Cloudflare Pages deploys the frontend only. Apply the Supabase database migrations and deploy the Edge Functions separately as described below.
-
-## Supabase authentication
-
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env` for local development. New accounts are stored in Supabase Auth and `public.profiles`; Supabase Auth hashes passwords server-side. Email uniqueness is enforced by Supabase Auth, not by an app-side availability check.
-
-In Supabase Dashboard under **Authentication → Passwords**, set a minimum password length of 8 and require uppercase letters, lowercase letters, digits, and symbols. Signup validates the same requirements in the browser; login remains available for existing passwords.
-
-### Groups and in-app invitations
-
-1. In the SQL Editor of the project used by `VITE_SUPABASE_URL`, run `20261230100000_create_profiles.sql` if it has not already been applied, then run `20261230200000_create_groups_invites_notifications.sql` if needed. The invitation script is a reset script: each run clears all groups, memberships, invitations, and notifications.
-2. Run `20261230220000_add_couple_pals_and_nicknames.sql` to add Couple/Group types and private couple nicknames. This migration preserves existing pals.
-3. Apply `20261231000000_create_pal_messages.sql` after the Couple/Group migration. This migration adds shared pal mail and its notification type; do not rerun the earlier reset script to install it.
-4. Apply `20261231165000_create_planning_events.sql`, followed by the `20270101*.sql` migrations in filename order, to install planning events and subsequent notification/event-deletion changes.
-5. From the repository root, log in and link the Supabase CLI to the project:
-
-   ```powershell
-   npx supabase login
-   npx supabase link --project-ref YOUR_PROJECT_REF
-   ```
-
-6. Deploy the invitation functions and pal mail function:
-
-   ```powershell
-   npx supabase functions deploy create-group-invites
-   npx supabase functions deploy respond-to-group-invitation
-   npx supabase functions deploy send-pal-message
-   ```
-
-   Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. No Resend account, email secrets, or invitation redirect URL is needed.
-
-Choose Couple for exactly one invitee; couples have no group name, and each person can optionally set a private nickname for the other in **Manage pals**. Until a nickname is set, the partner’s username is shown. Choose Group to invite up to 10 people; groups always require a name. Recipients see and respond to invitations in the app’s notification dialog. Unknown email addresses are rejected; ask those people to sign up before inviting them.
+The `public/_redirects` rule sends routes such as `/login` and `/invite` back to `index.html`. Configure the production domain and Pages preview URLs in the Supabase Auth allowed redirect URLs.
