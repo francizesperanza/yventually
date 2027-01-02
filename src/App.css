@@ -269,7 +269,7 @@
 .calendar-day {
   position: relative;
   display: flex;
-  width: min(100%, 3rem);
+  width: 95%;
   min-height: 4.5rem;
   align-items: center;
   justify-content: center;
