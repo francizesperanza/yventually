@@ -132,7 +132,7 @@ function HomeDashboard({
               {(hasRecentNotifications ? [0, 1] : [0]).map((copy) => (
                 <span className="notification-ticker__group" key={copy}>
                   {notificationMessages.map((message, index) => (
-                    <span className="notification-ticker__message" key={`${copy}-${index}`}>
+                    <span className="notification-ticker__message ml-2" key={`${copy}-${index}`}>
                       {message}
                     </span>
                   ))}
