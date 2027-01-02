@@ -58,6 +58,7 @@ export type PlanningEvent = {
   group_id: string
   created_by: string
   title: string
+  description: string
   event_date: string
   all_day: boolean
   start_time: string | null
@@ -519,6 +520,7 @@ const ALLOWED_PLANNING_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/
 export type PlanningEventInput = {
   groupId: string
   title: string
+  description: string
   eventDate: string
   allDay: boolean
   startTime: string | null
@@ -622,6 +624,7 @@ async function createPlanningPictureUrls(paths: string[]) {
 function getEventRpcInput(input: PlanningEventInput) {
   return {
     p_title: input.title.trim(),
+    p_description: input.description.trim(),
     p_event_date: input.eventDate,
     p_all_day: input.allDay,
     p_start_time: input.allDay ? null : input.startTime,
@@ -641,7 +644,7 @@ export async function loadPlanningEvents(
   const client = getClient()
   const { data, error } = await client
     .from('planning_events')
-    .select('id, group_id, created_by, title, event_date, all_day, start_time, end_time, time_zone, color, location, picture_paths')
+    .select('id, group_id, created_by, title, description, event_date, all_day, start_time, end_time, time_zone, color, location, picture_paths')
     .eq('group_id', groupId)
     .not('published_at', 'is', null)
     .gte('event_date', startDate)
@@ -714,7 +717,7 @@ export async function loadPlanningEvents(
 export async function createPlanningEvent(input: PlanningEventInput, userId: string) {
   validatePlanningPictures(input.pictureFiles)
   const client = getClient()
-  const { data: eventId, error: createError } = await client.rpc('create_planning_event', {
+  const { data: eventId, error: createError } = await client.rpc('create_planning_event_with_description', {
     p_group_id: input.groupId,
     ...getEventRpcInput(input),
   })
@@ -779,7 +782,7 @@ export async function updatePlanningEvent(
   )
   const picturePaths = [...preservedPicturePaths, ...newPicturePaths]
 
-  const { error } = await client.rpc('update_planning_event', {
+  const { error } = await client.rpc('update_planning_event_with_description', {
     p_event_id: event.id,
     ...getEventRpcInput(input),
     p_picture_paths: picturePaths,

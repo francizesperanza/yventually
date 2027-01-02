@@ -403,6 +403,7 @@ function PlanningEventDialog({
   const eventIsComplete = event ? isPlanningEventComplete(event) : false
   const [activeTab, setActiveTab] = useState<'details' | 'reviews'>('details')
   const [title, setTitle] = useState(event?.title ?? '')
+  const [description, setDescription] = useState(event?.description ?? '')
   const [eventDate, setEventDate] = useState(event?.event_date ?? selectedDate)
   const [allDay, setAllDay] = useState(event?.all_day ?? true)
   const [startTime, setStartTime] = useState(event?.start_time?.slice(0, 5) ?? '09:00')
@@ -450,6 +451,7 @@ function PlanningEventDialog({
     const input: PlanningEventInput = {
       groupId: group.id,
       title,
+      description,
       eventDate,
       allDay,
       startTime: allDay ? null : startTime,
@@ -594,6 +596,18 @@ function PlanningEventDialog({
                 required
                 className="min-h-11 border-2 border-[var(--primary-black)] bg-[var(--light-yellow)] px-3 font-momo text-lg"
               />
+            </label>
+
+            <label className="flex flex-col gap-1 font-instrument text-xl">
+              Event description
+              <textarea
+                value={description}
+                onChange={(inputEvent) => setDescription(inputEvent.target.value)}
+                maxLength={2000}
+                rows={4}
+                className="resize-y border-2 border-[var(--primary-black)] bg-[var(--light-yellow)] p-3 font-momo text-lg"
+              />
+              <span className="font-momo text-xs">Optional, up to 2,000 characters.</span>
             </label>
 
             <label className="flex flex-col gap-1 font-instrument text-xl">
@@ -758,10 +772,10 @@ function EventDetails({
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-1 gap-x-3 gap-y-2 font-momo text-lg">
         <div
-          className="relative mb-2 flex items-center justify-end w-full min-h-[4.5rem] rotate-3 overflow-hidden whitespace-pre-wrap px-3 py-2 text-right"
+          className="relative mb-4 flex items-center justify-end w-full min-h-[4.5rem] rotate-3 overflow-hidden whitespace-pre-wrap px-3 py-2 text-right"
           style={eventDetailColors[event.color]}
         >
-          <dt className="event-detail-label font-bold flex items-center justify-end -bottom-2 -left-1 font-instrument absolute">WHEN</dt>
+          <dt className="event-detail-label font-bold flex items-center justify-end -bottom-6 -left-1 font-instrument absolute">WHEN</dt>
           <dd className="relative leading-none flex flex-col h-full items-center justify-center z-10 text-[var(--primary-black)]">
             {formatEventDate(event.event_date)}
             <br />
@@ -776,25 +790,34 @@ function EventDetails({
           className="relative mb-2 flex w-full min-h-[4.5rem] -rotate-2 items-center justify-end overflow-hidden whitespace-pre-wrap px-3 py-2 text-right"
           style={eventDetailColors[event.color]}
         >
-          <dt className="event-detail-label font-bold -bottom-0 -left-1 font-instrument absolute">WHERE</dt>
+          <dt className="event-detail-label font-bold -bottom-6 -left-1 font-instrument absolute">WHERE</dt>
           <dd className="relative z-10 m-0 flex w-full items-center justify-end gap-1 text-[var(--primary-black)]">
             <MapPin aria-hidden="true" className="size-5 shrink-0" />
             <span className="min-w-0 break-words">{event.location || 'Location not set'}</span>
           </dd>
         </div>
-        
+
         {!isCreator && (
           <>
             <div
               className="relative flex w-full min-h-[4.5rem] rotate-1 items-center justify-end overflow-hidden px-3 py-2 whitespace-pre-wrap text-right"
               style={eventDetailColors[event.color]}
+              
             >
-              <dt className="event-detail-label event-detail-label--response font-bold -bottom-2 -left-2 font-instrument text-nowrap w-full absolute">YOUR RESPONSE</dt>
-              <dd className="relative z-10 m-0 text-[var(--primary-black)]">
+              <div className="event-detail-label event-detail-label--response font-bold -bottom-5 -left-0 font-instrument text-nowrap absolute">YOUR RESPONSE</div>
+              <dd className="z-10 m-0 text-[var(--primary-black)]">
                 {event.response === 'pending' ? 'No response yet' : responseLabels[event.response]}
               </dd>
             </div>
           </>
+        )}
+        {!isCreator && event.description.trim() && (
+          <div className="border-2 border-dashed border-[var(--primary-black)] p-3">
+            <dt className="font-instrument text-xl italic">Description</dt>
+            <dd className="m-0 mt-1 text-sm whitespace-pre-wrap break-words text-left">
+              {event.description}
+            </dd>
+          </div>
         )}
       </dl>
 

@@ -39,6 +39,7 @@ function createEvent(date: string, color: PlanningEventColor = 'purple'): Planni
     group_id: firstGroup.id,
     created_by: 'user-1',
     title: 'Color event',
+    description: 'Invitees only details',
     event_date: date,
     all_day: true,
     start_time: null,
