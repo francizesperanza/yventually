@@ -4,8 +4,6 @@
 
 Yventually is a mobile-first planning app for couples and groups of pals. It combines private pal mail, shared invitations, and collaborative event planning in one playful interface.
 
-![Yventually hero](src/assets/hero.png)
-
 ## Screenshots
 
 | Login | Sign up |
